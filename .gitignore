@@ -8,6 +8,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.iml
+.claude
+.serena
 
 # === AI 팀 (Python) ===
 # 가상환경
@@ -47,6 +49,7 @@ htmlcov/
 .mypy_cache/
 .dmypy.json
 dmypy.json
+shrimp-rules.md
 
 # AI 로그 및 결과
 ai/logs/

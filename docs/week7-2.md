@@ -2,49 +2,6 @@
 
 > **🎯 실습 목표**: Flutter 앱을 실제 Android 기기에 설치할 수 있는 APK 파일 만들기
 
-## 🎯 프로젝트 완성!
-
-### 시스템 아키텍처
-```
-┌─────────────────┐     ┌─────────────────┐
-│  Mobile App     │────▶│  Web App        │
-│  (Flutter)      │     │  (Next.js)      │
-└────────┬────────┘     └────────┬────────┘
-         │                       │
-         ▼                       ▼
-┌─────────────────────────────────────────┐
-│         Cloud Functions API             │
-│         (Express.js)                    │
-└─────────┬───────────────────┬───────────┘
-          │                   │
-          ▼                   ▼
-┌──────────────────┐ ┌──────────────────┐
-│  Cloud Run       │ │  Firestore       │
-│  AI Service      │ │  Database        │
-└──────────────────┘ └──────────────────┘
-```
-
-### 핵심 기술 스택
-- **프론트엔드**: Next.js (웹), Flutter (모바일)
-- **백엔드**: Google Cloud Functions, Cloud Run
-- **데이터베이스**: Firestore
-- **AI 서비스**: Google Gemini API
-- **인증**: Firebase Authentication
-- **배포**: Vercel (웹), APK (모바일)
-
-### 학습 성과
-- ✅ **풀스택 개발** 경험
-- ✅ **클라우드 네이티브** 아키텍처
-- ✅ **마이크로서비스** 구현
-- ✅ **AI 서비스 통합**
-- ✅ **실제 배포** 및 운영
-
----
-
-## 🎮 Vibe 코딩 시작!
-
-**이번 주차는 실습 중심으로 진행됩니다. 각 단계를 따라하며 실제로 APK를 만들어보세요!**
-
 ## 0. Firebase 모바일 앱 등록 (사용자 수동 작업) 📱
 
 ### 0-1. Firebase Console에서 모바일 앱 등록
@@ -63,15 +20,43 @@
 5. **디버그 서명 인증서 SHA-1** (선택사항): 나중에 추가 가능
 6. **"앱 등록"** 클릭
 
-#### Step 3: google-services.json 다운로드
+#### Step 3: google-services.json 다운로드드
 1. **"google-services.json 다운로드"** 버튼 클릭
 2. 파일을 `frontend/mobile/android/app/` 폴더에 저장
 3. 파일명이 정확히 `google-services.json`인지 확인
 
-#### Step 4: Firebase SDK 설정 확인
-1. **"다음 단계"** 클릭하여 설정 가이드 확인
-2. **Android 패키지 이름** 기록: `com.seniormhealth.app`
-3. **앱 ID** 기록: `1:117743917401:android:xxxxxxxxx`
+## 🎮 Vibe 코딩 시작!
+
+위와 같이 모두 진행하였다. 이제 아래를 진행한다.
+
+#### Step 4: Android 프로젝트에 Firebase SDK 추가
+1. **프로젝트 수준 build.gradle.kts 파일 설정**:
+   ```kotlin
+   plugins {
+       // ...
+   }
+   // Add the dependency for the Google services Gradle plugin
+   id("com.google.gms.google-services") version "4.4.4" apply false
+   ```
+
+2. **모듈(앱 수준) build.gradle.kts 파일 설정**:
+   ```kotlin
+   plugins {
+       id("com.android.application")
+       // Add the Google services Gradle plugin
+       id("com.google.gms.google-services")
+   }
+
+   dependencies {
+       // Import the Firebase BoM
+       implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
+       // TODO: Add the dependencies for Firebase products you want to use
+       // When using the BoM, don't specify versions in Firebase dependencies
+   }
+   ```
+
+3. **Android 프로젝트 동기화**:
+   - 다음 클릭
 
 ### 0-2. Flutter 프로젝트 설정
 
@@ -83,9 +68,10 @@ flutterfire configure --project=credible-runner-474101-f6
 
 **설정 과정:**
 1. **Android 앱 선택**: 방금 등록한 Android 앱 선택
-2. **iOS 앱 선택**: `None` (Android만 사용)
+2. **iOS 앱 선택**: `None` (Android만 사용한다. )
 3. **Web 앱 선택**: `None` (모바일만 사용)
 4. **설정 완료**: `lib/firebase_options.dart` 파일 자동 생성
+
 
 #### Step 2: 파일 구조 확인
 ```
@@ -254,39 +240,163 @@ Flutter에서는 3가지 빌드 타입이 있습니다:
 
 ---
 
+
 ## Step 0: 백엔드 API 활성화 ⚠️
 
-**목표**: 모바일 앱이 정상 작동할 수 있도록 기존 백엔드 API를 활성화합니다.
+**목표**: 모바일 앱이 정상 작동할 수 있도록 백엔드 API를 구현하고 배포합니다.
 
-**🚨 중요**: 이 단계는 Week 1-6에서 작성된 코드를 수정하는 과정입니다. 모바일 앱 작동을 위해 필요한 최소한의 수정만 진행합니다.
+**🚨 중요**:
+- 이 단계를 건너뛰면 모바일 앱이 작동하지 않습니다
+- **경로 설정**이 가장 중요합니다 (아래 자세한 설명 참고)
+- **리전 설정**을 asia-northeast3(서울)로 반드시 지정해야 합니다
+- **Firebase Blaze 플랜**(유료) 설정이 필요합니다
 
-### Step 0-1: Cloud Functions API 활성화 🔧
+---
 
-**현재 상태 확인:**
-```bash
-# 백엔드 폴더로 이동
-cd backend/functions
+### ⚠️ 주의사항: 가장 흔한 실수들
 
-# 현재 API 상태 확인
-gcloud functions list --region=asia-northeast3
-```
+#### 1. 🔴 경로 문제 (가장 중요!)
 
-**수정할 파일:**
-```bash
-# Cloud Functions 메인 파일 열기
-code index.js
-```
-
-**필요한 수정사항:**
-
-1. **Express 앱 활성화:**
+**❌ 잘못된 예 - Express 라우트에 /api 프리픽스 포함:**
 ```javascript
-// 기존 주석 처리된 코드를 활성화
-const app = express();
-app.use(cors({ origin: true }));
-app.use(express.json());
+// ❌ 이렇게 하면 안됩니다!
+app.get('/api/health', (req, res) => { ... });
+// 실제 URL: /api/api/health (중복!)
+```
 
-// Health Check 엔드포인트 활성화
+**✅ 올바른 예 - Express 라우트에 /api 프리픽스 없이:**
+```javascript
+// ✅ 올바른 방법
+app.get('/health', (req, res) => { ... });
+// Cloud Function 이름이 'api'이므로 실제 URL: /api/health
+```
+
+**이유**: Cloud Function을 `exports.api`로 내보내면, 함수 이름 자체가 경로에 포함됩니다.
+- 배포된 URL: `https://[region]-[project-id].cloudfunctions.net/api`
+- Express 라우트 `/health` → 최종 URL: `/api/health` ✅
+- Express 라우트 `/api/health` → 최종 URL: `/api/api/health` ❌
+
+#### 2. 🟡 리전 설정 문제
+
+**❌ 잘못된 예 - 리전 지정 없음:**
+```javascript
+exports.api = functions.https.onRequest(app);
+// → us-central1에 배포됨 (미국)
+```
+
+**✅ 올바른 예 - asia-northeast3 지정:**
+```javascript
+exports.api = functions.region('asia-northeast3').https.onRequest(app);
+// → asia-northeast3에 배포됨 (서울)
+```
+
+#### 3. 🟠 하드코딩 문제
+
+**❌ 잘못된 예:**
+```javascript
+bucket: 'credible-runner-474101-f6.firebasestorage.app'
+```
+
+**✅ 올바른 예:**
+```javascript
+bucket: `${process.env.GCLOUD_PROJECT}.firebasestorage.app`
+```
+
+---
+
+### Step 0-1: Firebase Blaze 플랜 업그레이드 💳
+
+**Cloud Functions 배포를 위해서는 Blaze(유료) 플랜이 필요합니다.**
+
+#### 단계:
+
+1. **Firebase Console 접속**
+   - https://console.firebase.google.com
+   - 프로젝트 선택
+
+2. **플랜 업그레이드**
+   - 좌측 하단 톱니바퀴 → "사용량 및 결제" 클릭
+   - "세부정보 및 설정" 탭 선택
+   - "플랜 수정" 버튼 클릭
+   - "Blaze - 사용한 만큼 지불" 선택
+
+3. **결제 계정 설정**
+   - Google Cloud 결제 계정이 없으면 새로 생성
+   - 신용카드 정보 입력
+   - 결제 계정 연결
+
+**💰 비용 걱정**:
+- Cloud Functions 무료 할당량: 월 200만 호출
+- 실습 용도로는 무료 한도 내에서 충분합니다
+- 과금 방지: Firebase Console에서 예산 알림 설정 가능
+
+**✅ 확인 방법**:
+- Firebase Console 메인 화면에서 "Blaze" 플랜 표시 확인
+
+---
+
+### Step 0-2: Cloud Functions 코드 구조 이해 🔧
+
+#### 파일: `backend/functions/index.js`
+
+**주요 구성요소:**
+
+1. **필수 패키지 import**
+```javascript
+const express = require('express');
+const cors = require('cors');  // ⚠️ 중요: cors 반드시 import 필요
+const { Storage } = require('@google-cloud/storage');
+const multer = require('multer');
+```
+
+2. **Express 앱 및 Storage 초기화**
+```javascript
+const app = express();
+const storage = new Storage();
+
+// ✅ 환경변수 사용 (하드코딩 금지!)
+const bucketName = process.env.GCP_PROJECT_ID ?
+  `${process.env.GCP_PROJECT_ID}.appspot.com` :
+  `${process.env.GCLOUD_PROJECT}.appspot.com`;
+const bucket = storage.bucket(bucketName);
+
+// Multer 설정
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }  // 10MB 제한
+});
+```
+
+3. **미들웨어 설정**
+```javascript
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json());
+```
+
+4. **인증 미들웨어**
+```javascript
+async function authenticateUser(req, res, next) {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: '토큰이 필요합니다' });
+  }
+
+  try {
+    const token = authHeader.split('Bearer ')[1];
+    const decodedToken = await admin.auth().verifyIdToken(token);
+    req.user = decodedToken;
+    next();
+  } catch (error) {
+    res.status(401).json({ error: '유효하지 않은 토큰입니다' });
+  }
+}
+```
+
+5. **API 엔드포인트 예시**
+```javascript
+// Health Check (인증 불필요)
+// ⚠️ 경로: '/health' (NOT '/api/health')
 app.get('/health', (req, res) => {
   res.json({
     status: "healthy",
@@ -296,229 +406,242 @@ app.get('/health', (req, res) => {
   });
 });
 
-// API 함수 내보내기 활성화
-exports.api = functions.https.onRequest(app);
-```
+// 음성 파일 업로드 (인증 필요)
+// ⚠️ 경로: '/audio/upload' (NOT '/api/audio/upload')
+app.post('/audio/upload', authenticateUser, upload.single('audio'), async (req, res) => {
+  // 구현 내용은 index.js 참고
+});
 
-2. **인증 미들웨어 적용:**
-```javascript
-// 모든 API 엔드포인트에 인증 적용
-app.use('/api', authenticateUser);
-```
+// 건강 데이터 생성 (인증 필요)
+// ⚠️ 경로: '/health-data' (NOT '/api/health-data')
+app.post('/health-data', authenticateUser, async (req, res) => {
+  // 구현 내용은 index.js 참고
+});
 
-3. **CORS 설정 업데이트:**
-```javascript
-// 모바일 앱을 위한 CORS 설정
-app.use(cors({
-  origin: [
-    'http://localhost:3000',
-    'https://your-vercel-app.vercel.app',
-    'capacitor://localhost',
-    'ionic://localhost'
-  ],
-  credentials: true
-}));
-```
-
-**🔍 체크포인트:**
-- [ ] Express 앱이 활성화되었나요?
-- [ ] Health Check 엔드포인트가 작동하나요?
-- [ ] CORS 설정이 모바일 앱을 포함하나요?
-
----
-
-### Step 0-2: 음성 파일 업로드 API 구현 🎤
-
-**추가할 코드:**
-```javascript
-// multer 설정 추가 (파일 상단에)
-const multer = require('multer');
-const { Storage } = require('@google-cloud/storage');
-
-const storage = new Storage();
-const bucket = storage.bucket('your-project-id.appspot.com');
-const upload = multer({ storage: multer.memoryStorage() });
-
-// 음성 파일 업로드 엔드포인트 추가
-app.post('/api/audio/upload', upload.single('audio'), async (req, res) => {
-  try {
-    const file = req.file;
-    const userId = req.user.uid;
-
-    if (!file) {
-      return res.status(400).json({ error: '파일이 없습니다' });
-    }
-
-    // Firebase Storage에 업로드
-    const fileName = `audio_files/${userId}/${Date.now()}_${file.originalname}`;
-    const fileUpload = bucket.file(fileName);
-
-    const stream = fileUpload.createWriteStream({
-      metadata: {
-        contentType: file.mimetype,
-        metadata: {
-          userId: userId,
-          uploadedAt: new Date().toISOString(),
-        },
-      },
-    });
-
-    stream.on('error', (err) => {
-      console.error('Storage 업로드 실패:', err);
-      res.status(500).json({ error: '파일 저장 실패' });
-    });
-
-    stream.on('finish', async () => {
-      try {
-        // Firestore에 메타데이터 저장
-        const audioId = admin.firestore().collection('audio_files').doc().id;
-
-        await admin.firestore().collection('audio_files').doc(audioId).set({
-          audioId: audioId,
-          userId: userId,
-          fileName: fileName,
-          originalName: file.originalname,
-          size: file.size,
-          mimeType: file.mimetype,
-          uploadedAt: admin.firestore.FieldValue.serverTimestamp(),
-          status: 'uploaded',
-          analysisStatus: 'pending',
-          downloadUrl: `https://storage.googleapis.com/${bucket.name}/${fileName}`,
-        });
-
-        res.json({
-          success: true,
-          audioId: audioId,
-          storagePath: fileName,
-          downloadUrl: `https://storage.googleapis.com/${bucket.name}/${fileName}`,
-        });
-      } catch (error) {
-        console.error('Firestore 저장 실패:', error);
-        res.status(500).json({ error: '메타데이터 저장 실패' });
-      }
-    });
-
-    stream.end(file.buffer);
-  } catch (error) {
-    console.error('음성 업로드 실패:', error);
-    res.status(500).json({ error: '업로드 실패' });
-  }
+// 건강 데이터 조회 (인증 필요)
+app.get('/health-data/:userId', authenticateUser, async (req, res) => {
+  // 구현 내용은 index.js 참고
 });
 ```
 
-**🔍 체크포인트:**
-- [ ] 음성 파일 업로드 API가 추가되었나요?
-- [ ] Firebase Storage 연동이 되나요?
-- [ ] Firestore 메타데이터 저장이 되나요?
+6. **Cloud Function Export (⚠️ 리전 지정 필수!)**
+```javascript
+// ⚠️⚠️⚠️ 중요: .region('asia-northeast3') 반드시 포함!
+exports.api = functions.region('asia-northeast3').https.onRequest(app);
+```
+
+**📝 참고**: 전체 구현 코드는 `backend/functions/index.js` 파일을 참고하세요.
 
 ---
 
-### Step 0-3: 건강 데이터 API 활성화 📊
+### Step 0-3: FCM (Firebase Cloud Messaging) 구현 📱
 
-**활성화할 엔드포인트:**
+#### FCM 토큰 등록 API
+
 ```javascript
-// 건강 데이터 생성 API 활성화
-app.post('/api/health-data', async (req, res) => {
+exports.registerFCMToken = functions.region('asia-northeast3').https.onRequest(async (req, res) => {
+  // CORS 처리
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).send('');
+    return;
+  }
+
+  const { userId, token, platform, email } = req.body;
+
+  if (!userId || !token) {
+    return res.status(400).json({ error: 'userId and token are required' });
+  }
+
   try {
-    const { type, value, unit, timestamp } = req.body;
-    const userId = req.user.uid;
-
-    const healthData = {
-      userId: userId,
-      type: type,
-      value: value,
-      unit: unit,
-      timestamp: admin.firestore.Timestamp.fromDate(new Date(timestamp)),
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
-    };
-
-    const docRef = await db.collection('healthData').add(healthData);
+    await db.collection('users').doc(userId).set({
+      fcmToken: token,
+      fcmPlatform: platform || 'unknown',
+      fcmUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      email: email || null
+    }, { merge: true });
 
     res.json({
       success: true,
-      id: docRef.id,
-      data: healthData
+      message: 'Token registered successfully',
+      userId: userId
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// 건강 데이터 조회 API 활성화
-app.get('/api/health-data/:userId', async (req, res) => {
-  try {
-    const { userId } = req.params;
-    const { startDate, endDate, type } = req.query;
-
-    let query = db.collection('healthData').where('userId', '==', userId);
-
-    if (startDate) {
-      query = query.where('timestamp', '>=', admin.firestore.Timestamp.fromDate(new Date(startDate)));
-    }
-    if (endDate) {
-      query = query.where('timestamp', '<=', admin.firestore.Timestamp.fromDate(new Date(endDate)));
-    }
-    if (type) {
-      query = query.where('type', '==', type);
-    }
-
-    const snapshot = await query.orderBy('timestamp', 'desc').get();
-    const data = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }));
-
-    res.json({ success: true, data: data });
-  } catch (error) {
+    console.error('FCM registration error:', error);
     res.status(500).json({ error: error.message });
   }
 });
 ```
 
-**🔍 체크포인트:**
-- [ ] 건강 데이터 생성 API가 활성화되었나요?
-- [ ] 건강 데이터 조회 API가 활성화되었나요?
-- [ ] 인증이 적용되었나요?
+#### FCM 알림 전송 (processVoiceFile에 통합)
+
+AI 음성 분석이 완료되면 자동으로 FCM 알림을 전송합니다.
+
+```javascript
+// processVoiceFile 함수 내부, AI 분석 완료 후
+functions.logger.info('📬 FCM 알림 전송 시작');
+await sendAnalysisCompleteNotification(userId, callId, seniorId, response.data);
+```
+
+**📝 참고**: FCM 전송 헬퍼 함수 구현은 `backend/functions/index.js:428-512` 참고
 
 ---
 
 ### Step 0-4: Cloud Functions 배포 🚀
 
-**배포 명령어:**
+#### 1. 배포 전 체크리스트
+
 ```bash
-# Cloud Functions 배포
-gcloud functions deploy api \
-  --runtime nodejs18 \
-  --trigger-http \
-  --allow-unauthenticated \
-  --region asia-northeast3 \
-  --source . \
-  --entry-point api
+# 1. backend/functions 디렉토리로 이동
+cd backend/functions
+
+# 2. 필요한 패키지 설치 확인
+npm install
+
+# 3. index.js 파일에서 다음 확인:
+# - cors import 포함 여부
+# - region('asia-northeast3') 지정 여부
+# - Express 라우트 경로에 /api 중복 없는지
+# - 하드코딩된 프로젝트 ID 없는지
 ```
 
-**배포 확인:**
+#### 2. Firebase CLI로 배포
+
 ```bash
-# 배포된 함수 확인
-gcloud functions list --region=asia-northeast3
-
-# API 테스트
-curl https://asia-northeast3-your-project-id.cloudfunctions.net/api/health
+# Firebase 배포 (권장)
+firebase deploy --only functions
 ```
 
-**✅ 성공 기준:**
-```json
-{
-  "status": "healthy",
-  "timestamp": "2024-01-20T10:00:00Z",
-  "version": "1.0.0",
-  "service": "senior-mhealth-backend"
-}
+**❌ gcloud CLI는 사용하지 마세요**:
+- gcloud로 배포하면 리전 설정 등 추가 설정이 복잡함
+- firebase deploy가 더 간단하고 안전함
+
+#### 3. 배포 확인
+
+```bash
+# 배포된 함수 목록 확인
+firebase functions:list --project YOUR_PROJECT_ID
+
+# 모든 함수가 asia-northeast3에 배포되었는지 확인
 ```
 
-**🔍 체크포인트:**
-- [ ] Cloud Functions가 성공적으로 배포되었나요?
-- [ ] Health Check API가 정상 응답하나요?
-- [ ] API URL이 올바른가요?
+**✅ 예상 출력:**
+```
+┌────────────────────┬─────────┬───────────────────┬────────┐
+│  Name              │ Version │ Region            │ Trigger│
+├────────────────────┼─────────┼───────────────────┼────────┤
+│  api               │  v1     │ asia-northeast3   │ HTTPS  │
+│  registerFCMToken  │  v1     │ asia-northeast3   │ HTTPS  │
+│  processVoiceFile  │  v2     │ asia-northeast3   │ Storage│
+└────────────────────┴─────────┴───────────────────┴────────┘
+```
+
+#### 4. API 테스트
+
+```bash
+# Health Check 테스트
+curl https://asia-northeast3-YOUR_PROJECT_ID.cloudfunctions.net/api/health
+
+# 예상 응답:
+# {
+#   "status": "healthy",
+#   "timestamp": "2025-10-21T...",
+#   "version": "1.0.0",
+#   "service": "senior-mhealth-backend"
+# }
+
+# 인증 테스트 (토큰 없이 호출)
+curl -X POST https://asia-northeast3-YOUR_PROJECT_ID.cloudfunctions.net/api/health-data
+
+# 예상 응답:
+# { "error": "토큰이 필요합니다" }
+```
+
+---
+
+### 🔍 배포 트러블슈팅
+
+#### ❌ 오류 1: "Please check billing account associated"
+
+**원인**: Blaze 플랜이 활성화되지 않음
+
+**해결**:
+1. Firebase Console → "사용량 및 결제"
+2. Blaze 플랜으로 업그레이드
+3. 결제 계정 연결
+4. 다시 배포 시도
+
+#### ❌ 오류 2: "cors is not defined"
+
+**원인**: cors 패키지 import 누락
+
+**해결**:
+```javascript
+// index.js 상단에 추가
+const cors = require('cors');
+```
+
+#### ❌ 오류 3: 함수가 us-central1에 배포됨
+
+**원인**: 코드에 region 지정 누락
+
+**해결**:
+```javascript
+// 잘못된 코드
+exports.api = functions.https.onRequest(app);
+
+// 올바른 코드
+exports.api = functions.region('asia-northeast3').https.onRequest(app);
+```
+
+기존 us-central1 함수 삭제:
+```bash
+firebase functions:delete api --region us-central1 --force
+firebase functions:delete registerFCMToken --region us-central1 --force
+```
+
+#### ❌ 오류 4: "Cannot POST /health-data"
+
+**원인**: Express 라우트 경로에 `/api` 중복
+
+**해결**:
+```javascript
+// 잘못된 코드
+app.post('/api/health-data', ...)  // 실제 URL: /api/api/health-data
+
+// 올바른 코드
+app.post('/health-data', ...)       // 실제 URL: /api/health-data
+```
+
+---
+
+## 🎉 Step 0 완료!
+
+**완료 확인 체크리스트:**
+- [ ] Firebase Blaze 플랜 활성화됨
+- [ ] 모든 함수가 asia-northeast3에 배포됨
+- [ ] Health Check API 정상 응답 (200 OK)
+- [ ] 인증 미들웨어 정상 작동 (토큰 없으면 401 오류)
+- [ ] API 경로가 올바르게 설정됨 (중복 없음)
+- [ ] FCM 토큰 등록 API 작동 확인
+
+**배포된 API 엔드포인트:**
+```
+Base URL: https://asia-northeast3-YOUR_PROJECT_ID.cloudfunctions.net/api
+
+- GET  /health                    (인증 불필요)
+- POST /audio/upload              (인증 필요)
+- POST /health-data               (인증 필요)
+- GET  /health-data/:userId       (인증 필요)
+
+FCM URL: https://asia-northeast3-YOUR_PROJECT_ID.cloudfunctions.net/registerFCMToken
+- POST /registerFCMToken          (인증 불필요)
+```
+
+**다음 단계**: Step 1에서 Flutter 환경을 준비하겠습니다.
 
 ---
 
@@ -1643,7 +1766,9 @@ adb logcat > crash_log.txt
 ---
 
 
-### 완성된 시스템 아키텍처
+
+## 📊 최종 시스템 아키텍처
+
 ```
 ┌─────────────────┐     ┌─────────────────┐
 │  Mobile App     │────▶│  Web App        │
