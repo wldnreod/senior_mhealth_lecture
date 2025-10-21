@@ -1,100 +1,118 @@
-# Week 7: Mobile 앱 빌드 및 배포 🚀
+# Week 7-2: Flutter 모바일 앱 빌드 및 배포 🚀
 
 > **🎯 실습 목표**: Flutter 앱을 실제 Android 기기에 설치할 수 있는 APK 파일 만들기
 
-## 0. Firebase 모바일 앱 등록 (사용자 수동 작업) 📱
+## 📋 실습 개요
 
-### 0-1. Firebase Console에서 모바일 앱 등록
+**총 소요 시간**: 약 90-120분
+**난이도**: 중급 (빌드 및 배포)
+**전제 조건**: Week 7-1 환경 설정 완료
 
-**⚠️ 중요**: 이 과정은 **사용자가 수동으로** Firebase Console에서 진행해야 합니다.
+### 🚀 실습 단계
+1. **Firebase 모바일 앱 등록** (15분) - 수동 작업
+2. **백엔드 API 활성화** (15분)
+3. **Firebase 연결 설정** (15분)
+4. **앱 빌드** (20분)
+5. **APK 기기 설치** (10분)
+6. **앱 실행 및 테스트** (15분)
+7. **배포 준비** (10분)
+8. **통합 테스트** (15분)
 
-#### Step 1: Firebase Console 접속
+---
+
+
+## Step 1: Firebase 모바일 앱 등록 📱
+**소요 시간**: 15분 | **난이도**: ⭐⭐ | **작업 유형**: 수동 작업
+
+### 🎯 이 단계에서 해야 할 일
+- Firebase Console에서 Android 앱 등록
+- google-services.json 파일 다운로드
+- 앱 설정 파일 배치
+
+### ⚠️ 중요: 사용자 수동 작업 필요
+이 과정은 **AI가 자동화할 수 없으며**, **사용자가 수동으로** Firebase Console에서 진행해야 합니다.
+
+### 📋 수동 작업 단계
+
+**1단계: Firebase Console 접속**
 1. [Firebase Console](https://console.firebase.google.com/) 접속
 2. 기존 프로젝트 `credible-runner-474101-f6` 선택
 
-#### Step 2: Android 앱 추가
+**2단계: Android 앱 추가**
 1. 프로젝트 개요 → **"앱 추가"** 버튼 클릭
 2. **Android** 선택
-3. **Android 패키지 이름** 입력: `com.seniormhealth.app` (또는 원하는 패키지명)
+3. **Android 패키지 이름** 입력: `com.seniormhealth.app`
 4. **앱 닉네임** 입력: `Senior MHealth Mobile`
 5. **디버그 서명 인증서 SHA-1** (선택사항): 나중에 추가 가능
 6. **"앱 등록"** 클릭
 
-#### Step 3: google-services.json 다운로드드
+**3단계: google-services.json 다운로드**
 1. **"google-services.json 다운로드"** 버튼 클릭
 2. 파일을 `frontend/mobile/android/app/` 폴더에 저장
 3. 파일명이 정확히 `google-services.json`인지 확인
 
-## 🎮 Vibe 코딩 시작!
+### 💻 AI 실행 코드 (파일 배치 확인)
 
-위와 같이 모두 진행하였다. 이제 아래를 진행한다.
-
-#### Step 4: Android 프로젝트에 Firebase SDK 추가
-1. **프로젝트 수준 build.gradle.kts 파일 설정**:
-   ```kotlin
-   plugins {
-       // ...
-   }
-   // Add the dependency for the Google services Gradle plugin
-   id("com.google.gms.google-services") version "4.4.4" apply false
-   ```
-
-2. **모듈(앱 수준) build.gradle.kts 파일 설정**:
-   ```kotlin
-   plugins {
-       id("com.android.application")
-       // Add the Google services Gradle plugin
-       id("com.google.gms.google-services")
-   }
-
-   dependencies {
-       // Import the Firebase BoM
-       implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
-       // TODO: Add the dependencies for Firebase products you want to use
-       // When using the BoM, don't specify versions in Firebase dependencies
-   }
-   ```
-
-3. **Android 프로젝트 동기화**:
-   - 다음 클릭
-
-### 0-2. Flutter 프로젝트 설정
-
-#### Step 1: firebase_options.dart 생성
 ```bash
-# frontend/mobile 디렉토리에서 실행
-flutterfire configure --project=credible-runner-474101-f6
+# google-services.json 파일 존재 확인
+ls -la frontend/mobile/android/app/google-services.json
+
+# 파일 내용 확인 (프로젝트 ID 검증)
+grep "project_id" frontend/mobile/android/app/google-services.json
 ```
 
-**설정 과정:**
-1. **Android 앱 선택**: 방금 등록한 Android 앱 선택
-2. **iOS 앱 선택**: `None` (Android만 사용한다. )
-3. **Web 앱 선택**: `None` (모바일만 사용)
-4. **설정 완료**: `lib/firebase_options.dart` 파일 자동 생성
-
-
-#### Step 2: 파일 구조 확인
+### ✅ 성공 기준
 ```
-frontend/mobile/
-├── android/
-│   └── app/
-│       └── google-services.json  ✅ (다운로드한 파일)
-├── lib/
-│   └── firebase_options.dart     ✅ (FlutterFire로 생성)
-└── pubspec.yaml
+✓ Firebase Console에서 Android 앱 등록 완료
+✓ google-services.json 파일 다운로드됨
+✓ 파일이 frontend/mobile/android/app/ 위치에 배치됨
+✓ 파일 내용에 올바른 project_id 포함됨
 ```
 
-### 0-3. Firebase 서비스 활성화 확인
+---
 
-**Firebase Console에서 확인할 서비스들:**
+### 💻 AI 실행 코드 (Firebase 설정 확인)
+
+**4단계: Firebase 설정 파일 생성**
+```bash
+# Flutter 프로젝트로 이동
+cd frontend/mobile
+
+# FlutterFire로 Firebase 설정 생성
+flutterfire configure --project=credible-runner-474101-f6 --platforms=android
+
+# 생성된 파일 확인
+ls -la lib/firebase_options.dart
+```
+
+**5단계: 파일 구조 검증**
+```bash
+# 필수 파일들 존재 확인
+echo "✅ Checking Firebase configuration files..."
+ls -la android/app/google-services.json
+ls -la lib/firebase_options.dart
+
+# 프로젝트 구조 확인
+tree -L 3 -I 'node_modules|.git' .
+```
+
+### ✅ 성공 기준
+```
+✓ google-services.json 파일이 android/app/에 위치
+✓ firebase_options.dart 파일이 lib/에 생성됨
+✓ Android 앱만 선택 (iOS 제외)
+✓ Firebase 서비스들이 활성화됨 (Authentication, Firestore, Storage, Messaging)
+```
+
+### 📋 Firebase 서비스 확인 (수동 확인 필요)
 - ✅ **Authentication**: 이메일/비밀번호 로그인 활성화
 - ✅ **Firestore Database**: Native 모드로 설정
 - ✅ **Cloud Storage**: 파일 업로드용
 - ✅ **Cloud Messaging**: 푸시 알림용
 
-### 0-4. 보안 규칙 확인
+### 🔐 보안 규칙 (이미 설정되어 있어야 함)
 
-**Firestore Rules** (이미 설정되어 있어야 함):
+**Firestore Rules**:
 ```javascript
 rules_version = '2';
 service cloud.firestore {
@@ -109,7 +127,7 @@ service cloud.firestore {
 }
 ```
 
-**Storage Rules** (이미 설정되어 있어야 함):
+**Storage Rules**:
 ```javascript
 rules_version = '2';
 service firebase.storage {
@@ -123,133 +141,23 @@ service firebase.storage {
 
 ---
 
-### 📋 사전 체크리스트
-다음 항목들이 준비되었는지 확인하세요:
+## Step 2: 백엔드 API 활성화 ⚠️
+**소요 시간**: 15분 | **난이도**: ⭐⭐⭐ | **중요도**: 🔥🔥🔥
 
-- [ ] **Flutter SDK 설치** (3.0 이상)
-- [ ] **VS Code 설치** (Flutter 확장 프로그램 포함)
-- [ ] **Android SDK 설치** (Android Studio 또는 독립 설치)
-- [ ] **Android 기기 또는 에뮬레이터** 준비
-- [ ] **Week 3-6 백엔드 서비스** 배포 완료
-- [ ] **.env 파일 준비** (프로젝트 루트에 Firebase, API 설정값 포함)
+### 🎯 이 단계에서 해야 할 일
+- Firebase Blaze 플랜 업그레이드
+- Cloud Functions API 구현 확인
+- 서울 리전(asia-northeast3)에 배포
+- API 엔드포인트 테스트
 
-### 🎯 최종 목표
-이 실습을 완료하면:
-- ✅ **APK 파일 생성**: 실제 Android 기기에 설치 가능한 파일
-- ✅ **앱 테스트**: 백엔드 서버와 정상 통신 확인
-- ✅ **배포 준비**: 다른 사람들과 공유할 수 있는 상태
-
----
-
-## 📱 Flutter 프로젝트 이해
-
-### 프로젝트 구조 상세 설명
-
-Flutter 프로젝트는 여러 폴더로 구성되어 있습니다. 각 폴더의 역할을 자세히 알아보겠습니다:
-
-```
-frontend/mobile/
-├── android/           # Android 플랫폼 설정
-│   ├── app/          # Android 앱 설정 파일들
-│   │   ├── build.gradle  # Android 빌드 설정
-│   │   └── src/main/     # Android 네이티브 코드
-│   └── gradle/       # Gradle 빌드 도구 설정
-├── ios/              # iOS 플랫폼 설정 (이번 주차에서는 사용 안함)
-├── lib/              # Dart 소스 코드 (우리가 주로 작업하는 곳)
-│   ├── main.dart     # 앱의 시작점 (앱이 처음 실행될 때 여기부터 시작)
-│   ├── screens/      # 각 화면들 (로그인, 홈, 설정 등)
-│   ├── widgets/      # 재사용 가능한 UI 컴포넌트들
-│   ├── services/     # API 호출, 데이터베이스 연결 등
-│   └── models/       # 데이터 구조 정의
-├── pubspec.yaml      # 앱 설정 및 라이브러리 관리 (중요!)
-├── .env              # 환경 변수 (API 주소, 키 등)
-└── test/             # 테스트 코드
-```
-
-### 각 폴더의 역할
-
-**📁 android/ 폴더**
-- Android 앱으로 변환할 때 필요한 설정들
-- 앱 이름, 아이콘, 권한 설정 등
-- 우리가 직접 수정할 일은 거의 없음
-
-**📁 lib/ 폴더 (가장 중요!)**
-- 실제 앱 코드가 들어있는 곳
-- `main.dart`: 앱이 시작되는 곳
-- `screens/`: 각 화면 (로그인 화면, 홈 화면 등)
-- `widgets/`: 버튼, 입력창 등 재사용 가능한 UI 요소들
-- `services/`: 백엔드 서버와 통신하는 코드
-
-**📄 pubspec.yaml**
-- 앱의 기본 정보 (이름, 버전 등)
-- 사용할 라이브러리 목록
-- 앱 아이콘, 이름 등 설정
-
-### 빌드 타입 상세 설명
-
-Flutter에서는 3가지 빌드 타입이 있습니다:
-
-#### 1. **Debug 빌드** (개발용)
-```
-특징:
-- 개발자가 코드를 수정하면서 테스트할 때 사용
-- 디버깅 정보가 포함되어 있어 문제를 찾기 쉬움
-- 파일 크기가 큼 (50-70MB)
-- 실행 속도가 느림
-- Hot Reload 가능 (코드 수정 시 즉시 반영)
-```
-
-#### 2. **Profile 빌드** (성능 분석용)
-```
-특징:
-- 앱의 성능을 측정할 때 사용
-- 실제 사용자와 비슷한 환경에서 테스트
-- 파일 크기 중간 (30-40MB)
-- 성능 측정 도구 사용 가능
-```
-
-#### 3. **Release 빌드** (배포용)
-```
-특징:
-- 실제 사용자에게 배포할 때 사용
-- 최적화되어 있어 빠르고 작음
-- 파일 크기 작음 (15-25MB)
-- 디버깅 정보 없음
-- 최종 배포용
-```
-
-**💡 초보자를 위한 팁:**
-- 처음에는 **Debug 빌드**로 시작하세요
-- 문제없이 작동하면 **Release 빌드**로 최종 APK를 만드세요
-
----
-
----
-
-## 🚀 실습 시작!
-
-### Step 0: 백엔드 API 활성화 (15분) ⚠️
-### Step 1: 환경 준비 (10분)
-### Step 2: Firebase 연결 (15분)
-### Step 3: 앱 빌드 (20분)
-### Step 4: APK 기기 설치 (10분)
-### Step 5: 앱 실행 및 테스트 (15분)
-### Step 6: 배포 준비 (10분)
-
-**주의사항: week1~week6 동안 작성된 코드는 현재 완성되어 있기 때문에 절대 수정하지 않는다. 다만, 모바일앱 작동을 위해 필요한 경우는 사용자에게 반드시 보고한다.
-
----
-
-
-## Step 0: 백엔드 API 활성화 ⚠️
-
-**목표**: 모바일 앱이 정상 작동할 수 있도록 백엔드 API를 구현하고 배포합니다.
-
-**🚨 중요**:
-- 이 단계를 건너뛰면 모바일 앱이 작동하지 않습니다
+### 🚨 중요 사항
+- **이 단계를 건너뛰면 모바일 앱이 작동하지 않습니다**
 - **경로 설정**이 가장 중요합니다 (아래 자세한 설명 참고)
 - **리전 설정**을 asia-northeast3(서울)로 반드시 지정해야 합니다
 - **Firebase Blaze 플랜**(유료) 설정이 필요합니다
+
+### ⚠️ 주의사항: week1~week6 코드 보호
+**week1~week6 동안 작성된 코드는 현재 완성되어 있기 때문에 절대 수정하지 않는다. 다만, 모바일앱 작동을 위해 필요한 경우는 사용자에게 반드시 보고한다.**
 
 ---
 
@@ -304,9 +212,90 @@ bucket: `${process.env.GCLOUD_PROJECT}.firebasestorage.app`
 
 ---
 
-### Step 0-1: Firebase Blaze 플랜 업그레이드 💳
+### 🔧 핵심 설정 주의사항
 
-**Cloud Functions 배포를 위해서는 Blaze(유료) 플랜이 필요합니다.**
+#### 1. 🔴 경로 문제 (가장 중요!)
+
+**❌ 잘못된 예 - Express 라우트에 /api 프리픽스 포함:**
+```javascript
+// ❌ 이렇게 하면 안됩니다!
+app.get('/api/health', (req, res) => { ... });
+// 실제 URL: /api/api/health (중복!)
+```
+
+**✅ 올바른 예 - Express 라우트에 /api 프리픽스 없이:**
+```javascript
+// ✅ 올바른 방법
+app.get('/health', (req, res) => { ... });
+// Cloud Function 이름이 'api'이므로 실제 URL: /api/health
+```
+
+#### 2. 🟡 리전 설정 문제
+
+**❌ 잘못된 예:**
+```javascript
+exports.api = functions.https.onRequest(app);
+// → us-central1에 배포됨 (미국)
+```
+
+**✅ 올바른 예:**
+```javascript
+exports.api = functions.region('asia-northeast3').https.onRequest(app);
+// → asia-northeast3에 배포됨 (서울)
+```
+
+### 💻 AI 실행 코드
+
+**1단계: Firebase Blaze 플랜 업그레이드 (수동 작업)**
+```bash
+echo "⚠️ Firebase Blaze 플랜 업그레이드 필요 (수동 작업)"
+echo "1. Firebase Console → 사용량 및 결제"
+echo "2. Blaze 플랜으로 업그레이드"
+echo "3. 결제 정보 입력"
+```
+
+**2단계: Cloud Functions 코드 확인**
+```bash
+# backend/functions 디렉토리로 이동
+cd backend/functions
+
+# index.js 파일에서 중요 설정 확인
+grep -n "region.*asia-northeast3" index.js
+grep -n "cors" index.js
+grep -n "app.get.*health" index.js
+```
+
+**3단계: 의존성 설치 및 배포**
+```bash
+# 패키지 설치
+npm install
+
+# Firebase 배포
+firebase deploy --only functions
+
+# 배포된 함수 확인
+firebase functions:list
+```
+
+**4단계: API 테스트**
+```bash
+# Health Check API 테스트
+PROJECT_ID=$(firebase use | grep "Now using project" | cut -d' ' -f4)
+curl "https://asia-northeast3-${PROJECT_ID}.cloudfunctions.net/api/health"
+```
+
+### ✅ 성공 기준
+```
+✓ Firebase Blaze 플랜 활성화됨
+✓ Cloud Functions가 asia-northeast3 리전에 배포됨
+✓ API Health Check 응답 정상 (200 OK)
+✓ 모든 함수가 올바른 리전에 배포됨
+```
+
+### ⚠️ 주의사항
+- Blaze 플랜 업그레이드는 수동 작업 필요
+- 배포 전 리전 설정 반드시 확인
+- 기존 us-central1 함수가 있다면 삭제 필요
 
 #### 단계:
 
@@ -618,429 +607,215 @@ app.post('/health-data', ...)       // 실제 URL: /api/health-data
 
 ---
 
-## 🎉 Step 0 완료!
-
-**완료 확인 체크리스트:**
-- [ ] Firebase Blaze 플랜 활성화됨
-- [ ] 모든 함수가 asia-northeast3에 배포됨
-- [ ] Health Check API 정상 응답 (200 OK)
-- [ ] 인증 미들웨어 정상 작동 (토큰 없으면 401 오류)
-- [ ] API 경로가 올바르게 설정됨 (중복 없음)
-- [ ] FCM 토큰 등록 API 작동 확인
-
-**배포된 API 엔드포인트:**
-```
-Base URL: https://asia-northeast3-YOUR_PROJECT_ID.cloudfunctions.net/api
-
-- GET  /health                    (인증 불필요)
-- POST /audio/upload              (인증 필요)
-- POST /health-data               (인증 필요)
-- GET  /health-data/:userId       (인증 필요)
-
-FCM URL: https://asia-northeast3-YOUR_PROJECT_ID.cloudfunctions.net/registerFCMToken
-- POST /registerFCMToken          (인증 불필요)
-```
-
-**다음 단계**: Step 1에서 Flutter 환경을 준비하겠습니다.
-
 ---
 
-## 🎉 Step 0 완료!
+## Step 3: Firebase 연결 설정 🔥
+**소요 시간**: 15분 | **난이도**: ⭐⭐
 
-**다음 단계**: Step 1에서 Flutter 환경을 준비하겠습니다.
+### 🎯 이 단계에서 해야 할 일
+- FlutterFire CLI로 Firebase 프로젝트 연결
+- Firebase 설정 파일 생성 및 확인
+- 프로젝트 구조 검증
 
----
+### 💻 AI 실행 코드
 
-## Step 1: 환경 준비 🔧
-
-**목표**: Flutter 개발 환경이 제대로 설정되었는지 확인하고 프로젝트를 준비합니다.
-
-**💡 중요**: 이 실습에서는 기존에 생성된 `.env` 파일의 환경변수들을 활용합니다. Week 3-6에서 설정한 Firebase 프로젝트 ID, API URL 등을 그대로 사용하므로 별도로 설정할 필요가 없습니다.
-
-### Step 1-1: Flutter 설치 확인 ✅
-
-**실행할 명령어:**
+**1단계: FlutterFire CLI 설치 확인**
 ```bash
-flutter --version
-```
+# FlutterFire CLI 버전 확인 (이미 Week 7-1에서 설치됨)
+flutterfire --version
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-Flutter 3.16.0 • channel stable • https://github.com/flutter/flutter.git
-Framework • revision 4b6b4b5b8b (2 weeks ago) • 2023-12-06 10:30:23 -0800
-Engine • revision 1a65fd409c
-Tools • Dart 3.2.0 • DevTools 2.28.4
-```
-
-**❌ 만약 "command not found" 에러가 나면:**
-1. Flutter가 설치되지 않았거나 PATH 설정이 안됨
-2. [Flutter 공식 설치 가이드](https://docs.flutter.dev/get-started/install) 참고
-
-**🔍 체크포인트:**
-- [ ] Flutter 버전이 3.0 이상인가요?
-- [ ] 명령어가 정상적으로 실행되나요?
-
----
-
-### Step 1-2: Flutter Doctor 실행 🔍
-
-**실행할 명령어:**
-```bash
-flutter doctor
-```
-
-**✅ 성공 기준:**
-모든 항목이 체크되어야 합니다:
-```
-[✓] Flutter (Channel stable, 3.16.0)
-[✓] Android toolchain - develop for Android devices
-[✓] Chrome - develop for the web
-[✓] VS Code (version 1.85.0)
-[✓] Connected device (1 available)
-```
-
-**❌ 체크되지 않은 항목이 있다면:**
-- **Android toolchain**: Android Studio 설치 필요
-- **VS Code**: Flutter 확장 프로그램 설치 필요
-- **Connected device**: Android 기기 연결 또는 에뮬레이터 실행 필요
-
-**🔍 체크포인트:**
-- [ ] 모든 항목이 체크되었나요?
-- [ ] 문제가 있다면 해결했나요?
-
----
-
-### Step 1-3: 프로젝트 폴더로 이동 📁
-
-**실행할 명령어:**
-```bash
-cd frontend/mobile
-pwd
-```
-
-**✅ 성공 기준:**
-출력이 다음과 같아야 합니다:
-```
-/Users/yourname/Documents/senior_mhealth_lecture/frontend/mobile
-```
-
-**🔍 체크포인트:**
-- [ ] 올바른 폴더에 있나요?
-- [ ] `pubspec.yaml` 파일이 보이나요?
-
----
-
-### Step 1-4: 의존성 설치 📦
-
-**실행할 명령어:**
-```bash
-flutter pub get
-```
-
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-Running "flutter pub get" in mobile...
-Resolving dependencies...
-Got dependencies!
-```
-
-**🔍 체크포인트:**
-- [ ] 의존성 설치가 성공했나요?
-- [ ] 에러 메시지가 없나요?
-
----
-
-### Step 1-5: 환경 변수 설정 ⚙️
-
-**실행할 명령어:**
-```bash
-ls -la .env
-```
-
-**✅ .env 파일이 이미 있다면:**
-```bash
-# 기존 .env 파일 내용 확인
-cat .env
-```
-
-**❌ .env 파일이 없다면:**
-```bash
-# 프로젝트 루트에서 .env 파일 복사
-cp ../.env .env
-
-# 또는 직접 생성
-touch .env
-```
-
-**📝 .env 파일 내용 확인/입력:**
-기존 `.env` 파일에서 다음 값들을 확인하세요:
-
-```bash
-# Firebase 설정 (Week 3에서 생성한 값들)
-FIREBASE_API_KEY=your_firebase_api_key
-FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
-FIREBASE_PROJECT_ID=your_project_id
-FIREBASE_STORAGE_BUCKET=your_project_id.firebasestorage.app
-FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-FIREBASE_APP_ID=your_app_id
-
-# API URLs (Week 4, 5에서 배포한 주소들)
-API_BASE_URL=https://asia-northeast3-your-project-id.cloudfunctions.net/api
-AI_SERVICE_URL=https://your-ai-service-xxxxx-an.a.run.app
-API_SERVICE_URL=https://your-api-service-xxxxx-an.a.run.app
-
-# 환경 설정
-ENVIRONMENT=production
-DEBUG_MODE=false
-```
-
-**💡 기존 .env 파일에서 복사하는 방법:**
-```bash
-# 프로젝트 루트의 .env 파일 내용을 mobile 폴더로 복사
-cp ../.env .env
-
-# 복사된 내용 확인
-cat .env
-```
-
-**🔍 체크포인트:**
-- [ ] .env 파일이 있나요? (기존 파일 복사 또는 새로 생성)
-- [ ] Firebase 설정값들이 올바른가요?
-- [ ] API URL들이 올바른가요?
-
----
-
-## 🎉 Step 1 완료!
-
-
-**다음 단계**: Step 2에서 Firebase와 연결하겠습니다.
-
----
-
-## Step 2: Firebase 연결 🔥
-
-**목표**: Flutter 앱을 Firebase 프로젝트와 연결하여 인증과 데이터베이스 기능을 사용할 수 있게 합니다.
-
-### Step 2-1: FlutterFire CLI 설치 🛠️
-
-**실행할 명령어:**
-```bash
+# 설치되지 않은 경우만
 dart pub global activate flutterfire_cli
 ```
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-Installing executables...
-Installed flutterfire_cli 0.2.0.
-```
-
-**설치 확인:**
+**2단계: Firebase 프로젝트 연결**
 ```bash
-flutterfire --version
-```
+# 프로젝트 디렉터리로 이동
+cd frontend/mobile
 
-**🔍 체크포인트:**
-- [ ] FlutterFire CLI가 설치되었나요?
-- [ ] 버전이 표시되나요?
-
----
-
-### Step 2-2: Firebase 프로젝트 연결 🔗
-
-**먼저 .env 파일에서 프로젝트 ID 확인:**
-```bash
-# .env 파일에서 FIREBASE_PROJECT_ID 값 확인
-grep FIREBASE_PROJECT_ID .env
-```
-
-**실행할 명령어:**
-```bash
-# .env 파일의 프로젝트 ID를 사용하여 연결
-flutterfire configure --project=$(grep FIREBASE_PROJECT_ID .env | cut -d'=' -f2) --platforms=android,ios
-```
-
-**또는 수동으로 프로젝트 ID 입력:**
-```bash
-flutterfire configure --platforms=android,ios
-```
-
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-? Which Firebase project do you want to use? senior-mhealth-lecture
-? Which platforms should your configuration support? android,ios
-✓ Created android/app/google-services.json
-✓ Created ios/Runner/GoogleService-Info.plist
-✓ Created lib/firebase_options.dart
-```
-
-**💡 프로젝트 ID를 .env에서 자동으로 가져오는 방법:**
-```bash
-# .env 파일에서 프로젝트 ID 추출하여 사용
+# 환경 변수에서 프로젝트 ID 추출
 PROJECT_ID=$(grep FIREBASE_PROJECT_ID .env | cut -d'=' -f2)
-flutterfire configure --project=$PROJECT_ID --platforms=android,ios
+echo "Using Firebase Project: $PROJECT_ID"
+
+# Firebase 프로젝트 연결 (Android만)
+flutterfire configure --project=$PROJECT_ID --platforms=android
 ```
 
-**🔍 체크포인트:**
-- [ ] .env 파일에서 프로젝트 ID를 찾았나요?
-- [ ] 프로젝트 선택이 성공했나요?
-- [ ] 3개 파일이 생성되었나요?
-
----
-
-### Step 2-3: 생성된 파일 확인 📁
-
-**실행할 명령어:**
+**3단계: 생성된 파일 확인**
 ```bash
+# 필수 Firebase 설정 파일들 확인
+echo "✅ Checking Firebase configuration files..."
 ls -la android/app/google-services.json
 ls -la lib/firebase_options.dart
+
+# 파일 내용 간략 확인
+echo "📋 Project ID verification:"
+grep "project_id" android/app/google-services.json
+grep "projectId" lib/firebase_options.dart
 ```
 
-**✅ 성공 기준:**
-두 파일 모두 존재해야 합니다:
+### ✅ 성공 기준
 ```
--rw-r--r-- 1 user staff 1234 Dec 19 23:30 android/app/google-services.json
--rw-r--r-- 1 user staff 5678 Dec 19 23:30 lib/firebase_options.dart
+✓ FlutterFire CLI version 0.2.0+
+✓ Created android/app/google-services.json
+✓ Created lib/firebase_options.dart
+✓ 프로젝트 ID가 올바르게 설정됨
 ```
 
-**🔍 체크포인트:**
-- [ ] google-services.json 파일이 있나요?
-- [ ] firebase_options.dart 파일이 있나요?
+### ⚠️ 주의사항
+- Android 플랫폼만 선택 (iOS 제외)
+- 프로젝트 ID는 정확히 .env 파일의 값 사용
+- 기존 파일이 있다면 덮어쓰기 확인
 
 ---
 
 
-## Step 3: 앱 빌드 🏗️
+---
 
-**목표**: Flutter 앱을 Android APK 파일로 빌드하여 실제 기기에 설치할 수 있게 만듭니다.
+## Step 4: 앱 빌드 🏗️
+**소요 시간**: 20분 | **난이도**: ⭐⭐⭐
 
-### Step 3-1: 디버그 APK 빌드 (테스트용) 🧪
+### 🎯 이 단계에서 해야 할 일
+- Flutter 캐시 정리 및 의존성 업데이트
+- 디버그 APK 빌드
+- 릴리즈 APK 빌드
+- 빌드 결과 검증
 
-**실행할 명령어:**
+### 💻 AI 실행 코드
+
+**1단계: 프로젝트 정리 및 준비**
 ```bash
+# 프로젝트 디렉터리 확인
+cd frontend/mobile
+
+# Flutter 캐시 정리
+flutter clean
+
+# 의존성 재설치
+flutter pub get
+
+# Android Gradle 캐시 정리
+cd android && ./gradlew clean && cd ..
+```
+
+**2단계: 디버그 APK 빌드**
+
+```bash
+# 디버그 APK 빌드
 flutter build apk --debug
+
+# 빌드 결과 확인
+ls -la build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-Running Gradle task 'assembleDebug'...
-✓ Built build/app/outputs/flutter-apk/app-debug.apk (50.2MB).
-```
-
-**빌드 파일 확인:**
+**3단계: 릴리즈 APK 빌드**
 ```bash
-ls -la build/app/outputs/flutter-apk/
-```
-
-**✅ 성공 기준:**
-`app-debug.apk` 파일이 생성되어야 합니다:
-```
--rw-r--r-- 1 user staff 52428800 Dec 19 23:45 app-debug.apk
-```
-
-**🔍 체크포인트:**
-- [ ] 빌드가 성공했나요?
-- [ ] app-debug.apk 파일이 생성되었나요?
-- [ ] 파일 크기가 50-70MB 정도인가요?
-
----
-
-### Step 3-2: 릴리즈 APK 빌드 (배포용) 🚀
-
-**실행할 명령어:**
-```bash
+# 릴리즈 APK 빌드 (최적화됨)
 flutter build apk --release
+
+# 빌드 결과 확인
+ls -la build/app/outputs/flutter-apk/app-release.apk
 ```
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-Running Gradle task 'assembleRelease'...
-✓ Built build/app/outputs/flutter-apk/app-release.apk (18.5MB).
-```
-
-**빌드 파일 확인:**
+**4단계: APK 정보 확인**
 ```bash
-ls -la build/app/outputs/flutter-apk/
+# APK 파일 정보 확인 (Android Asset Packaging Tool 필요)
+if command -v aapt &> /dev/null; then
+    aapt dump badging build/app/outputs/flutter-apk/app-release.apk | head -5
+else
+    echo "APK 빌드 완료 - aapt 도구 없어서 정보 확인 생략"
+fi
+
+# 파일 크기 비교
+echo "📊 APK 파일 크기 비교:"
+ls -lh build/app/outputs/flutter-apk/*.apk
 ```
 
-**✅ 성공 기준:**
-`app-release.apk` 파일이 생성되어야 합니다:
+### ✅ 성공 기준
 ```
--rw-r--r-- 1 user staff 19415040 Dec 19 23:50 app-release.apk
+✓ flutter clean && flutter pub get 성공
+✓ Built build/app/outputs/flutter-apk/app-debug.apk (50-70MB)
+✓ Built build/app/outputs/flutter-apk/app-release.apk (15-25MB)
+✓ 두 APK 파일 모두 생성됨
 ```
 
-**🔍 체크포인트:**
-- [ ] 릴리즈 빌드가 성공했나요?
-- [ ] app-release.apk 파일이 생성되었나요?
-- [ ] 파일 크기가 15-25MB 정도인가요?
+### ⚠️ 주의사항
+- 디버그 APK는 크기가 크고 느림 (개발용)
+- 릴리즈 APK는 작고 빠름 (배포용)
+- 빌드 실패 시 flutter clean 후 재시도
 
 ---
 
-### Step 3-3: APK 정보 확인 📊
+## Step 5: APK 기기 설치 📱
+**소요 시간**: 10분 | **난이도**: ⭐⭐
 
-**실행할 명령어:**
+### 🎯 이 단계에서 해야 할 일
+- Android 기기 개발자 모드 활성화
+- USB 디버깅 설정
+- APK 파일 설치
+- 앱 실행 확인
+
+### 📱 Android 기기 설정 (수동 작업)
+
+**1단계: 개발자 옵션 활성화**
+1. 설정 → 휴대전화 정보 → 빌드 번호를 7번 연속 탭
+2. "개발자가 되었습니다!" 메시지 확인
+
+**2단계: USB 디버깅 활성화**
+1. 설정 → 개발자 옵션 → USB 디버깅 ON
+2. USB 케이블로 컴퓨터와 기기 연결
+3. 기기에서 "USB 디버깅 허용" 팝업에서 "허용" 선택
+
+### � AI 실행 코드
+
+**1단계: 기기 연결 확인**
 ```bash
-aapt dump badging build/app/outputs/flutter-apk/app-release.apk | head -10
-```
-
-**✅ 성공 기준:**
-다음과 같은 정보가 표시되어야 합니다:
-```
-package: name='com.example.senior_mhealth_mobile' versionCode='1' versionName='1.0.0'
-sdkVersion:'21'
-targetSdkVersion:'34'
-uses-permission: name='android.permission.INTERNET'
-uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
-```
-
-**🔍 체크포인트:**
-- [ ] 패키지 이름이 올바른가요?
-- [ ] 버전 정보가 표시되나요?
-- [ ] 권한이 설정되어 있나요?
-
----
-
-## 🎉 Step 3 완료!
----
-
-## Step 4: APK 기기 설치 📱
-
-**목표**: 빌드한 APK 파일을 Android 기기에 설치하여 실제로 실행해봅니다.
-
-### Step 4-1: Android 기기 연결 🔌📶
-
-**Android 기기 설정:**
-1. **개발자 옵션 활성화**:
-   - 설정 → 휴대전화 정보 → 빌드 번호를 7번 연속 탭
-   - "개발자가 되었습니다!" 메시지 확인
-
-2. **USB 디버깅 활성화**:
-   - 설정 → 개발자 옵션 → USB 디버깅 ON
-
----
-
-## 🔌 방법 1: USB 케이블 연결 (권장)
-
-**연결 방법:**
-1. **USB 케이블로 컴퓨터와 기기 연결**
-2. **기기에서 "USB 디버깅 허용" 팝업에서 "허용" 선택**
-
-**실행할 명령어:**
-```bash
+# Android 기기 연결 상태 확인
 adb devices
+
+# 연결된 기기가 없는 경우 도움말 출력
+if [ -z "$(adb devices | grep -w device)" ]; then
+    echo "⚠️ Android 기기가 연결되지 않았습니다"
+    echo "1. USB 케이블 연결 확인"
+    echo "2. 기기에서 USB 디버깅 허용"
+    echo "3. 개발자 옵션 활성화 확인"
+fi
 ```
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
+**2단계: APK 설치**
+```bash
+# 릴리즈 APK 설치 (권장)
+adb install build/app/outputs/flutter-apk/app-release.apk
+
+# 설치 실패 시 기존 앱 제거 후 재설치
+if [ $? -ne 0 ]; then
+    echo "🔄 기존 앱 제거 후 재설치 시도..."
+    adb uninstall com.seniormhealth.app
+    adb install build/app/outputs/flutter-apk/app-release.apk
+fi
 ```
-List of devices attached
-ABC123DEF456    device
+
+**3단계: 설치 확인**
+```bash
+# 설치된 앱 확인
+adb shell pm list packages | grep seniormhealth
+
+# 앱 정보 확인
+adb shell dumpsys package com.seniormhealth.app | grep versionName
 ```
+
+### ✅ 성공 기준
+```
+✓ adb devices에서 기기가 "device" 상태로 표시
+✓ APK 설치 성공 ("Success" 메시지)
+✓ 기기에서 "Senior MHealth" 앱 아이콘 확인
+✓ 앱 실행 가능
+```
+
+### ⚠️ 주의사항
+- USB 케이블이 데이터 전송을 지원해야 함 (충전 전용 불가)
+- 기기별로 개발자 옵션 위치가 다를 수 있음
+- 무선 디버깅도 가능하지만 초기 설정은 USB 권장
 
 ---
 
@@ -1103,234 +878,260 @@ adb devices
 2. "무선 디버깅" 탭 → "QR 코드로 페어링" 또는 "페어링 코드로 페어링"
 3. 컴퓨터에서 `adb pair IP주소:포트` 실행
 
+구글에서 검색하면 아래의 설명이 나옵니다.
+
+안드로이드 버전의 삼성 스마트폰에서 개발자 디버깅을 하려면, 먼저 숨겨져 있는 '개발자 옵션' 메뉴를 활성화한 뒤 'USB 디버깅'을 켜야 합니다.
+1단계: 개발자 옵션 활성화하기
+설정 앱을 엽니다.
+아래로 스크롤하여 휴대전화 정보를 선택합니다.
+소프트웨어 정보를 누릅니다.
+빌드 번호를 연속해서 7번 빠르게 누릅니다.
+화면에 '개발자 모드를 켰습니다'라는 메시지가 나타날 때까지 계속 누릅니다.
+필요한 경우, 기기 잠금 해제에 사용하는 패턴, PIN 또는 비밀번호를 입력하여 확인합니다.
+2단계: USB 디버깅 켜기
+설정의 메인 화면으로 돌아갑니다.
+맨 아래에 새로 생긴 개발자 옵션 메뉴를 누릅니다.
+개발자 옵션 목록에서 USB 디버깅을 찾아 스위치를 켭니다.
+USB 디버깅 허용 확인 메시지가 표시되면 확인을 누릅니다.
+3단계: 컴퓨터와 연결하기
+USB 케이블을 사용하여 스마트폰을 컴퓨터에 연결합니다.
+휴대전화 화면에 'USB 디버깅을 허용하시겠습니까?'라는 팝업이 나타나면, 항상 이 컴퓨터를 허용을 선택한 후 허용을 누릅니다.
+이제 컴퓨터의 ADB(Android Debug Bridge) 도구 또는 Android Studio를 통해 기기를 디버깅할 수 있습니다.
+
 ---
 
-## 🔍 연결 확인
+## Step 6: 앱 실행 및 테스트 🧪
+**소요 시간**: 15분 | **난이도**: ⭐⭐
 
-**실행할 명령어:**
+### 🎯 이 단계에서 해야 할 일
+- 설치된 앱 실행 확인
+- Firebase 연결 테스트
+- API 통신 테스트
+- 기본 기능 동작 확인
+
+### 📱 수동 테스트 (기기에서 진행)
+
+**1단계: 앱 실행**
+1. 기기에서 "Senior MHealth" 앱 아이콘 찾기
+2. 앱 아이콘 탭하여 실행
+3. 첫 화면이 정상적으로 표시되는지 확인
+
+**2단계: 앱 온보딩 및 권한 설정 🔑**
+1. **권한 요청 화면 처리**:
+   - "권한 요청하기" 버튼 클릭
+   - 마이크 권한: "허용" 선택
+   - 저장소 권한: "허용" 선택
+   - 알림 권한: "허용" 선택
+
+2. **파일 관리 권한 설정** (Android 11+ 중요):
+   - "모든 파일 관리 권한 설정" 버튼 클릭
+   - 설정 화면으로 이동
+   - "모든 파일에 액세스" 토글 ON
+   - 뒤로가기로 앱 복귀
+
+3. **알림 채널 설정**:
+   - 알림 권한 요청 시 "허용" 선택
+   - 시스템 설정에서 추가 알림 설정 가능
+
+**3단계: 기본 기능 테스트**
+1. 로그인/회원가입 화면 접근
+2. Firebase Authentication 연결 확인
+3. 기본 네비게이션 동작 확인
+4. 권한이 올바르게 설정되었는지 확인
+
+### 💻 AI 실행 코드 (로그 모니터링)
+
+**1단계: 앱 실행 로그 모니터링**
 ```bash
-adb devices
+# Flutter 앱 로그 실시간 모니터링
+echo "📱 앱 실행 로그 모니터링 시작..."
+adb logcat -c  # 로그 클리어
+adb logcat | grep -E "(flutter|Firebase|SeniorMHealth)" &
+LOGCAT_PID=$!
+
+echo "✅ 로그 모니터링 시작됨 (PID: $LOGCAT_PID)"
+echo "📱 이제 기기에서 앱을 실행하세요"
 ```
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-List of devices attached
-ABC123DEF456    device
-# 또는
-192.168.1.100:5555    device
-```
-
-**🔍 체크포인트:**
-- [ ] 기기가 "device" 상태로 표시되나요?
-- [ ] 기기 ID 또는 IP 주소가 표시되나요?
-- [ ] USB 또는 무선 연결 중 하나는 성공했나요?
-
----
-
-### Step 4-2: APK 설치 📦
-
-**실행할 명령어:**
+**2단계: Firebase 연결 확인**
 ```bash
-adb install build/app/outputs/flutter-apk/app-release.apk
+# Firebase 관련 로그 필터링
+echo "🔥 Firebase 연결 상태 확인..."
+adb logcat | grep -i firebase | head -10
 ```
 
-**✅ 성공 기준:**
-다음과 같은 출력이 나와야 합니다:
-```
-Performing Streamed Install
-Success
-```
-
-**만약 기존 앱이 있다면:**
+**3단계: 앱 성능 모니터링**
 ```bash
-adb install -r build/app/outputs/flutter-apk/app-release.apk
+# 앱 메모리 사용량 확인
+adb shell dumpsys meminfo com.seniormhealth.app | head -20
+
+# 앱 프로세스 상태 확인
+adb shell ps | grep seniormhealth
 ```
 
-**🔍 체크포인트:**
-- [ ] 설치가 성공했나요?
-- [ ] "Success" 메시지가 나왔나요?
-
----
-
-### Step 4-3: 앱 실행 확인 🚀
-
-**기기에서 확인:**
-1. **앱 서랍에서 "Senior MHealth" 아이콘 찾기**
-2. **앱 아이콘 탭하여 실행**
-3. **첫 화면이 정상적으로 표시되는지 확인**
-
-**실행할 명령어 (로그 확인):**
+**4단계: 앱 권한 상태 확인**
 ```bash
-adb logcat | grep flutter
+# 앱 권한 상태 확인
+echo "🔑 앱 권한 상태 확인..."
+adb shell dumpsys package com.seniormhealth.app | grep -A 10 "requested permissions"
+
+# 특정 권한 확인
+adb shell dumpsys package com.seniormhealth.app | grep -E "(RECORD_AUDIO|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE)"
 ```
 
-**✅ 성공 기준:**
-- 앱이 정상적으로 실행됨
-- 첫 화면이 표시됨
-- 에러 메시지가 없음
-
-**🔍 체크포인트:**
-- [ ] 앱 아이콘이 보이나요?
-- [ ] 앱이 정상적으로 실행되나요?
-- [ ] 첫 화면이 표시되나요?
-
----
-
-## 🎉 Step 4 완료!
-
----
-
-## Step 5: 앱 실행 및 테스트 🧪
-
-**목표**: 설치된 앱이 정상적으로 작동하는지 테스트하고 성능을 확인합니다.
-
-### Step 5-1: Firebase 연결 테스트 🔥
-
-**앱에서 테스트:**
-1. **로그인/회원가입 기능 테스트**
-2. **Firebase 인증이 정상 작동하는지 확인**
-
-**실행할 명령어 (로그 확인):**
+**5단계: 네트워크 연결 테스트**
 ```bash
-adb logcat | grep -i firebase
+# 네트워크 관련 로그 확인
+adb logcat | grep -i "http\|api\|network" | tail -5
 ```
 
-**✅ 성공 기준:**
-- 로그인/회원가입이 정상 작동
-- Firebase 관련 에러가 없음
+### ✅ 성공 기준
+```
+✓ 앱이 정상적으로 실행됨
+✓ 첫 화면이 에러 없이 표시됨
+✓ 필요한 권한들이 모두 허용됨 (마이크, 저장소, 알림)
+✓ 파일 관리 권한이 설정됨 (Android 11+)
+✓ Firebase 초기화 성공 로그 확인
+✓ 네트워크 연결 상태 정상
+✓ 메모리 사용량이 적절함 (100MB 이하)
+```
 
-**🔍 체크포인트:**
-- [ ] 로그인이 정상 작동하나요?
-- [ ] Firebase 에러가 없나요?
+### ⚠️ 주의사항
+- **권한 설정이 가장 중요**: 모든 권한을 거부하면 앱이 제대로 작동하지 않음
+- **파일 관리 권한**: Android 11 이상에서는 반드시 "모든 파일에 액세스" 설정 필요
+- **권한 요청 순서**: 앱에서 안내하는 순서대로 권한 허용 권장
+- 첫 실행 시 Firebase 초기화에 시간이 걸릴 수 있음
+- 네트워크 연결이 필요한 기능들 확인
+- 로그에서 에러 메시지 주의 깊게 확인
+
+### 📋 권한별 용도 설명
+- **마이크 권한**: 음성 녹음 및 통화 분석용
+- **저장소 권한**: 녹음 파일 저장 및 관리용
+- **파일 관리 권한**: 시스템 전체 파일 접근용 (Android 11+)
+- **알림 권한**: 분석 완료 및 건강 알림용
+- **네트워크 권한**: Firebase 및 API 서버 통신용
 
 ---
 
-### Step 5-2: API 통신 테스트 🌐
+## Step 7: 배포 준비 📦
+**소요 시간**: 10분 | **난이도**: ⭐
 
-**앱에서 테스트:**
-1. **백엔드 서버와 데이터 주고받기 테스트**
-2. **네트워크 연결 상태 확인**
+### 🎯 이 단계에서 해야 할 일
+- 최종 APK 파일 복사
+- 버전 정보 확인
+- 배포용 파일 준비
 
-**실행할 명령어 (네트워크 로그 확인):**
+### 💻 AI 실행 코드
+
+**1단계: 최종 APK 파일 준비**
 ```bash
-adb logcat | grep -i "http\|api"
+# 최종 릴리즈 APK를 배포용 이름으로 복사
+TIMESTAMP=$(date +"%Y%m%d_%H%M")
+cp build/app/outputs/flutter-apk/app-release.apk ~/Desktop/SeniorMHealth-v1.0-${TIMESTAMP}.apk
+
+# 파일 정보 확인
+echo "📦 최종 APK 파일 정보:"
+ls -lh ~/Desktop/SeniorMHealth-v1.0-*.apk
 ```
 
-**✅ 성공 기준:**
-- API 호출이 정상 작동
-- 서버와 통신 성공
-
-**🔍 체크포인트:**
-- [ ] API 호출이 성공하나요?
-- [ ] 서버와 통신이 되나요?
-
----
-
-### Step 5-3: 성능 테스트 📊
-
-**실행할 명령어:**
+**2단계: APK 파일 검증**
 ```bash
-adb shell dumpsys meminfo com.example.senior_mhealth_mobile
+# APK 파일 무결성 확인
+if [ -f ~/Desktop/SeniorMHealth-v1.0-*.apk ]; then
+    echo "✅ APK 파일 생성 완료"
+    file ~/Desktop/SeniorMHealth-v1.0-*.apk
+else
+    echo "❌ APK 파일 생성 실패"
+fi
 ```
 
-**✅ 성공 기준:**
-- 메모리 사용량이 적절함
-- 앱이 안정적으로 실행됨
-
-**🔍 체크포인트:**
-- [ ] 앱이 안정적으로 실행되나요?
-- [ ] 메모리 사용량이 적절한가요?
-
----
-
-## 🎉 Step 5 완료!
-
----
-
-## Step 6: 배포 준비 📦
-
-**목표**: APK 파일을 배포할 수 있도록 준비하고 최종 검증을 완료합니다.
-
-### Step 6-1: APK 파일 복사 및 검증 📁
-
-**APK 파일 복사:**
+**3단계: 버전 정보 확인**
 ```bash
-cp build/app/outputs/flutter-apk/app-release.apk ~/Desktop/SeniorMHealth-v1.0.apk
+# pubspec.yaml에서 버전 정보 확인
+echo "📋 앱 버전 정보:"
+grep "version:" pubspec.yaml
+
+# 빌드 정보 요약
+echo "🔍 빌드 요약:"
+echo "- Debug APK: $(ls -lh build/app/outputs/flutter-apk/app-debug.apk 2>/dev/null || echo '없음')"
+echo "- Release APK: $(ls -lh build/app/outputs/flutter-apk/app-release.apk 2>/dev/null || echo '없음')"
 ```
 
-**파일 정보 확인:**
-```bash
-ls -la ~/Desktop/SeniorMHealth-v1.0.apk
+### ✅ 성공 기준
 ```
-
-**✅ 성공 기준:**
-- APK 파일이 데스크톱에 복사됨
-- 파일 크기가 적절함 (15-25MB)
-
-**🔍 체크포인트:**
-- [ ] APK 파일이 데스크톱에 있나요?
-- [ ] 파일 크기가 적절한가요?
-
----
-
-### Step 6-2: 앱 최적화 및 버전 관리 🔧
-
-**버전 관리:**
-`pubspec.yaml`에서 버전 업데이트:
-```yaml
-version: 1.0.1+2
-# 형식: major.minor.patch+build
-# 1.0.1 = 사용자에게 보이는 버전
-# +2 = 빌드 번호 (내부 관리용)
-```
-
-**앱 최적화 확인:**
-```dart
-// main.dart 최적화 예시
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  // Firebase 초기화
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-
-  // 에러 핸들링
-  FlutterError.onError = (details) {
-    FirebaseCrashlytics.instance.recordFlutterError(details);
-  };
-
-  runApp(MyApp());
-}
+✓ 최종 APK 파일이 데스크톱에 복사됨
+✓ 파일 크기가 적절함 (15-25MB)
+✓ APK 파일 무결성 확인됨
+✓ 버전 정보가 올바름
 ```
 
 ---
 
-## Step 7: 통합 테스트 및 최종 검증 🧪
+## Step 8: 통합 테스트 및 최종 검증 🧪
+**소요 시간**: 15분 | **난이도**: ⭐⭐
 
-**목표**: 전체 시스템이 정상적으로 작동하는지 통합 테스트를 수행하고 최종 검증을 완료합니다.
+### 🎯 이 단계에서 해야 할 일
+- 전체 시스템 연결 상태 확인
+- End-to-End 테스트 수행
+- 최종 배포 준비 완료
 
-### Step 7-1: 전체 시스템 연결 확인 🔗
+### 💻 AI 실행 코드
 
-**서비스 URL 확인:**
+**1단계: 백엔드 서비스 상태 확인**
 ```bash
-# 프로젝트 설정 확인
-export PROJECT_ID=$(gcloud config get-value project)
+# 프로젝트 ID 확인
+PROJECT_ID=$(grep FIREBASE_PROJECT_ID .env | cut -d'=' -f2)
+echo "🔍 프로젝트 ID: $PROJECT_ID"
 
-# Cloud Run 서비스 URL 확인
-gcloud run services list --region=asia-northeast3
+# Cloud Functions API 상태 확인
+echo "🔥 백엔드 API 상태 확인..."
+curl -s "https://asia-northeast3-${PROJECT_ID}.cloudfunctions.net/api/health" | head -3
 
-# Cloud Functions URL 확인
-echo "Functions URL: https://asia-northeast3-$PROJECT_ID.cloudfunctions.net/api"
-
-# Vercel 웹앱 URL 확인 (Week 6에서 배포한 주소)
-echo "Web App URL: https://your-project-name.vercel.app"
+# Firebase 서비스 상태 (수동 확인 필요)
+echo "📱 Firebase 서비스 확인 (수동):"
+echo "- Authentication: Firebase Console에서 확인"
+echo "- Firestore: 데이터베이스 규칙 확인"
+echo "- Storage: 스토리지 규칙 확인"
 ```
 
-**🔍 체크포인트:**
-- [ ] 모든 서비스가 실행 중인가요?
-- [ ] URL들이 올바른가요?
+**2단계: 모바일 앱 최종 테스트**
+```bash
+# 설치된 앱 상태 확인
+echo "📱 설치된 앱 확인..."
+adb shell pm list packages | grep seniormhealth
+
+# 앱 실행 로그 간략 확인
+echo "📊 앱 실행 상태 확인..."
+adb shell ps | grep seniormhealth || echo "앱이 실행되지 않음"
+```
+
+**3단계: 전체 시스템 연결 테스트**
+```bash
+echo "🌐 전체 시스템 연결 테스트 요약:"
+echo "✅ Firebase 프로젝트: $PROJECT_ID"
+echo "✅ 백엔드 API: asia-northeast3 리전"
+echo "✅ 모바일 앱: APK 빌드 완료"
+echo "✅ APK 파일: 배포 준비 완료"
+
+echo ""
+echo "🎉 Senior MHealth 모바일 앱 빌드 및 배포 준비 완료!"
+```
+
+### ✅ 최종 성공 기준
+```
+✓ 백엔드 API Health Check 응답 정상
+✓ Firebase 서비스들이 활성화됨
+✓ 모바일 앱이 정상 설치됨
+✓ APK 파일이 배포 준비됨
+✓ 전체 시스템이 연결됨
+```
+
+### 🎯 완료된 결과물
+- **완성된 APK**: `~/Desktop/SeniorMHealth-v1.0-[timestamp].apk`
+- **웹앱**: Vercel에 배포된 완전한 웹 애플리케이션
+- **백엔드**: Cloud Run + Cloud Functions + Firestore
+- **AI 통합**: Gemini API를 활용한 건강 분석
+- **통합 테스트**: 전체 시스템 정상 작동 확인
 
 ---
 
@@ -1675,79 +1476,83 @@ adb logcat > crash_log.txt
 
 ---
 
-## 🎯 Vibe 코딩 완료 체크리스트
+## 🎯 실습 완료 체크리스트
 
 **각 Step을 완료할 때마다 체크박스를 표시하세요!**
 
-### Step 0: 백엔드 API 활성화 ⚠️
-- [ ] **Step 0-1**: Cloud Functions API 활성화 (Express 앱, CORS, 인증)
-- [ ] **Step 0-2**: 음성 파일 업로드 API 구현 (multer, Firebase Storage)
-- [ ] **Step 0-3**: 건강 데이터 API 활성화 (CRUD 엔드포인트)
-- [ ] **Step 0-4**: Cloud Functions 배포 및 테스트
+### Step 1: Firebase 모바일 앱 등록 📱 (15분)
+- [ ] Firebase Console에서 Android 앱 등록
+- [ ] google-services.json 파일 다운로드
+- [ ] 파일 배치 및 설정 확인
 
-### Step 1: 환경 준비 ✅
-- [ ] **Step 1-1**: Flutter 설치 확인 (`flutter --version`)
-- [ ] **Step 1-2**: Flutter Doctor 실행 (`flutter doctor`)
-- [ ] **Step 1-3**: 프로젝트 폴더 이동 (`cd frontend/mobile`)
-- [ ] **Step 1-4**: 의존성 설치 (`flutter pub get`)
-- [ ] **Step 1-5**: 환경 변수 설정 (`.env` 파일 생성)
+### Step 2: 백엔드 API 활성화 ⚠️ (15분)
+- [ ] Firebase Blaze 플랜 업그레이드
+- [ ] Cloud Functions 리전 설정 확인
+- [ ] API 엔드포인트 배포 및 테스트
 
-### Step 2: Firebase 연결 🔥
-- [ ] **Step 2-1**: FlutterFire CLI 설치 (`dart pub global activate flutterfire_cli`)
-- [ ] **Step 2-2**: Firebase 프로젝트 연결 (`flutterfire configure`)
-- [ ] **Step 2-3**: 생성된 파일 확인 (`google-services.json`, `firebase_options.dart`)
+### Step 3: Firebase 연결 설정 🔥 (15분)
+- [ ] FlutterFire CLI로 프로젝트 연결
+- [ ] firebase_options.dart 파일 생성
+- [ ] Firebase 설정 파일 검증
 
-### Step 3: 앱 빌드 🏗️
-- [ ] **Step 3-1**: 디버그 APK 빌드 (`flutter build apk --debug`)
-- [ ] **Step 3-2**: 릴리즈 APK 빌드 (`flutter build apk --release`)
-- [ ] **Step 3-3**: APK 정보 확인 (`aapt dump badging`)
+### Step 4: 앱 빌드 🏗️ (20분)
+- [ ] Flutter 캐시 정리 및 의존성 업데이트
+- [ ] 디버그 APK 빌드 성공
+- [ ] 릴리즈 APK 빌드 성공
 
-### Step 4: APK 기기 설치 📱
-- [ ] **Step 4-1**: Android 기기 연결 (`adb devices`)
-- [ ] **Step 4-2**: APK 설치 (`adb install app-release.apk`)
-- [ ] **Step 4-3**: 앱 실행 확인 (기기에서 앱 실행)
+### Step 5: APK 기기 설치 📱 (10분)
+- [ ] Android 기기 개발자 모드 활성화
+- [ ] USB 디버깅 설정 및 기기 연결
+- [ ] APK 설치 및 앱 실행 확인
 
-### Step 5: 앱 실행 및 테스트 🧪
-- [ ] **Step 5-1**: Firebase 연결 테스트 (로그인/회원가입)
-- [ ] **Step 5-2**: API 통신 테스트 (백엔드 서버 연결)
-- [ ] **Step 5-3**: 성능 테스트 (`adb shell dumpsys meminfo`)
+### Step 6: 앱 실행 및 테스트 🧪 (15분)
+- [ ] 앱 정상 실행 확인
+- [ ] Firebase 연결 테스트
+- [ ] 기본 기능 동작 확인
 
-### Step 6: 배포 준비 📦
-- [ ] **Step 6-1**: APK 파일 복사 및 검증
-- [ ] **Step 6-2**: 앱 최적화 및 버전 관리
+### Step 7: 배포 준비 📦 (10분)
+- [ ] 최종 APK 파일 복사
+- [ ] 버전 정보 확인
+- [ ] 배포용 파일 준비
 
-### Step 7: 통합 테스트 및 최종 검증 🧪
-- [ ] **Step 7-1**: 전체 시스템 연결 확인
-- [ ] **Step 7-2**: End-to-End 테스트 (웹앱, 모바일앱, AI)
-- [ ] **Step 7-3**: 성능 및 안정성 확인
-- [ ] **Step 7-4**: 최종 배포 준비
+### Step 8: 통합 테스트 및 최종 검증 🧪 (15분)
+- [ ] 백엔드 서비스 상태 확인
+- [ ] 전체 시스템 연결 테스트
+- [ ] 최종 배포 준비 완료
 
 ---
 
-## 🎉 최종 성공 기준
+---
 
-**모든 Step을 완료하면 다음을 달성합니다:**
+## 🎉 Week 7-2 실습 완료!
 
-### ✅ 기술적 성과
-- **완성된 APK**: `~/Desktop/SeniorMHealth-Final-v1.0.apk`
-- **웹앱**: Vercel에 배포된 완전한 웹 애플리케이션
-- **백엔드**: Cloud Run + Cloud Functions + Firestore
-- **API 활성화**: 모바일 앱을 위한 백엔드 API 완전 작동
-- **AI 통합**: Gemini API를 활용한 건강 분석
-- **통합 테스트**: 전체 시스템 정상 작동 확인
+### 📊 최종 결과물
+- **✅ 완성된 APK**: `~/Desktop/SeniorMHealth-v1.0-[timestamp].apk`
+- **✅ 모바일 앱**: Android 기기에 설치 가능한 Flutter 앱
+- **✅ Firebase 연결**: Authentication, Firestore, Storage 완전 연동
+- **✅ 백엔드 API**: asia-northeast3 리전에 배포된 Cloud Functions
+- **✅ 전체 시스템**: 웹앱 + 모바일앱 + AI 서비스 통합
 
-### ✅ 학습 성과
-- **풀스택 개발** 경험 (프론트엔드 + 백엔드 + 모바일)
-- **클라우드 네이티브** 아키텍처 구현
-- **마이크로서비스** 설계 및 구현
-- **AI 서비스 통합** 경험
-- **실제 배포** 및 운영 경험
+### 🎯 학습 성과
+- **Flutter 모바일 앱 개발**: APK 빌드부터 배포까지
+- **Firebase 모바일 통합**: 실제 기기에서 작동하는 백엔드 연결
+- **클라우드 서비스 연동**: GCP 서비스들의 완전한 통합
+- **DevOps 경험**: 빌드, 테스트, 배포 파이프라인
+- **실제 배포**: 사용 가능한 모바일 앱 완성
 
-### 🚀 프로젝트 완성
-- **완전한 Senior MHealth 시스템** 구축
-- **실제 사용 가능한** 모바일 앱과 웹앱
-- **AI 기반 건강 분석** 기능
-- **클라우드 기반** 확장 가능한 아키텍처
+### 🚀 다음 단계
+1. **다른 기기에서 테스트**: 친구나 가족 기기에 APK 설치
+2. **기능 확장**: 음성 인식, 푸시 알림 등 추가 기능
+3. **Play Store 배포**: Google Play Console을 통한 정식 배포
+4. **성능 최적화**: 앱 크기 줄이기, 로딩 속도 개선
+5. **사용자 피드백**: 실제 사용자 테스트 및 개선
+
+### � 핵심 포인트
+- **Debug vs Release**: 개발용과 배포용 빌드의 차이점 이해
+- **Firebase 설정**: 모바일앱과 백엔드의 완전한 연동
+- **리전 설정**: 서울 리전 사용으로 최적 성능 확보
+- **APK 배포**: 직접 배포와 스토어 배포의 차이점
+- **시스템 통합**: 웹앱, 모바일앱, AI 서비스의 완전한 통합
 
 ---
 

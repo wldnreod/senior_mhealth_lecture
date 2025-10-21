@@ -1,14 +1,16 @@
-import 'dart:io';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:http/http.dart' as http;
 import 'package:path/path.dart';
-import 'log_service.dart';
+
 import './auth_service.dart';
 import './cache_service.dart';
+import 'log_service.dart';
 
 class ApiService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -20,8 +22,8 @@ class ApiService {
 
   // Backend API 엔드포인트 (Cloud Run)
   String get _functionsBaseUrl {
-    final url = dotenv.env['API_BASE_URL'] ??
-        'https://your-api-service.run.app';
+    final url =
+        dotenv.env['API_BASE_URL'] ?? 'https://your-api-service.run.app';
     LogService.info('ApiService', '🌐 API URL: $url');
     return url;
   }
@@ -138,7 +140,8 @@ class ApiService {
       }
 
       // 1. 먼저 기존 Senior 목록 조회
-      final getSeniorsUrl = '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors';
+      final getSeniorsUrl =
+          '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors';
       final getSeniorsResponse = await http.get(
         Uri.parse(getSeniorsUrl),
         headers: {
@@ -158,7 +161,8 @@ class ApiService {
             getSeniorsData['data']['seniors'].isNotEmpty) {
           final existingSenior = getSeniorsData['data']['seniors'][0];
           // senior_id 또는 seniorId 둘 다 처리
-          final seniorId = existingSenior['senior_id'] ?? existingSenior['seniorId'];
+          final seniorId =
+              existingSenior['senior_id'] ?? existingSenior['seniorId'];
           LogService.info('ApiService', '✅ 기존 Senior 발견: $seniorId');
           return seniorId;
         }
@@ -190,17 +194,18 @@ class ApiService {
       final fileName =
           'call_${DateTime.now().toString().substring(0, 19).replaceAll(RegExp(r'[:\s-]'), '')}.m4a';
 
-      // Backend API를 통해 Senior ID 획득
-      final seniorId = await getOrCreateSenior();
-      if (seniorId == null) {
+      // Firestore에서 직접 Senior 정보 획득 (SSL 오류 방지)
+      final seniorData = await getCurrentSenior();
+      if (seniorData == null) {
         throw Exception('시니어 정보가 없습니다. 먼저 시니어를 등록해주세요.');
       }
+      final seniorId = seniorData['seniorId'] as String;
       final callId = 'call_$timestamp';
 
       LogService.info(
           'ApiService', '💾 파일 정보: ${audioFile.path}, ${fileSize}B');
-      LogService.info(
-          'ApiService', '📡 스토리지 경로: calls/${user.uid}/$seniorId/$callId/$fileName');
+      LogService.info('ApiService',
+          '📡 스토리지 경로: calls/${user.uid}/$seniorId/$callId/$fileName');
       LogService.info('ApiService', '📞 통화 ID: $callId');
       LogService.info('ApiService', '📁 파일명: $fileName');
 
@@ -328,8 +333,7 @@ class ApiService {
   }
 
   /// Backend API를 통한 음성 분석 요청
-  Future<String> requestVoiceAnalysis(
-      File audioFile, String seniorId) async {
+  Future<String> requestVoiceAnalysis(File audioFile, String seniorId) async {
     try {
       LogService.info('ApiService', '🎤 음성 분석 API 요청 시작...');
 
@@ -561,7 +565,8 @@ class ApiService {
   }
 
   /// 분석 결과 폴링 (분석 완료까지 대기)
-  Future<Map<String, dynamic>?> pollAnalysisResult(String analysisId, {int maxAttempts = 30}) async {
+  Future<Map<String, dynamic>?> pollAnalysisResult(String analysisId,
+      {int maxAttempts = 30}) async {
     for (int i = 0; i < maxAttempts; i++) {
       final result = await getAnalysisResult(analysisId);
       if (result != null && result['status'] == 'completed') {
@@ -603,7 +608,8 @@ class ApiService {
       }
 
       final response = await http.put(
-        Uri.parse('$_functionsBaseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
+        Uri.parse(
+            '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
         headers: {
           'Authorization': 'Bearer $idToken',
           'Content-Type': 'application/json',
@@ -642,7 +648,8 @@ class ApiService {
       }
 
       final response = await http.delete(
-        Uri.parse('$_functionsBaseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
+        Uri.parse(
+            '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
         headers: {
           'Authorization': 'Bearer $idToken',
         },
@@ -675,7 +682,8 @@ class ApiService {
       }
 
       final response = await http.post(
-        Uri.parse('$_functionsBaseUrl/api/v1/analyses/$callId/interpretation/$seniorId'),
+        Uri.parse(
+            '$_functionsBaseUrl/api/v1/analyses/$callId/interpretation/$seniorId'),
         headers: {
           'Authorization': 'Bearer $idToken',
           'Content-Type': 'application/json',
@@ -772,80 +780,57 @@ class ApiService {
         throw Exception('로그인이 필요합니다');
       }
 
-      LogService.info('ApiService', '=== 시니어 정보 조회 시작 ===');
+      LogService.info('ApiService', '=== 시니어 정보 조회 시작 (Firestore 직접 읽기) ===');
       LogService.info('ApiService', '🔑 현재 사용자 UID: ${user.uid}');
       LogService.info('ApiService', '📧 현재 사용자 이메일: ${user.email}');
 
-      final idToken = await _authService.getIdToken();
-      if (idToken == null) {
-        throw Exception('인증 토큰을 가져올 수 없습니다');
+      // 🔧 개선된 시니어 정보 조회 로직
+      LogService.info('ApiService', '📍 쿼리 경로: users/${user.uid}/seniors');
+
+      // 1. 먼저 active=true인 시니어 조회
+      QuerySnapshot seniorsSnapshot;
+      try {
+        seniorsSnapshot = await _firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('seniors')
+            .where('active', isEqualTo: true)
+            .limit(1)
+            .get();
+      } catch (e) {
+        LogService.warning(
+            'ApiService', '⚠️ active 필드 쿼리 실패, 전체 시니어 조회 시도: $e');
+        // active 필드가 없거나 인덱스 문제인 경우 전체 조회
+        seniorsSnapshot = await _firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('seniors')
+            .limit(1)
+            .get();
       }
 
-      // 올바른 엔드포인트: /api/v1/users/{user_id}/seniors
-      final getSeniorsUrl = '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors';
-      LogService.info('ApiService', '📡 API 호출 URL: $getSeniorsUrl');
-      LogService.info('ApiService', '🔐 토큰 앞 20자: ${idToken.substring(0, 20)}...');
+      LogService.info(
+          'ApiService', '📊 조회된 시니어 문서 수: ${seniorsSnapshot.docs.length}');
 
-      final response = await http.get(
-        Uri.parse(getSeniorsUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $idToken',
-        },
-      );
+      if (seniorsSnapshot.docs.isNotEmpty) {
+        final seniorDoc = seniorsSnapshot.docs.first;
+        final seniorData = seniorDoc.data() as Map<String, dynamic>;
 
-      LogService.info('ApiService', '📡 응답 상태 코드: ${response.statusCode}');
-      LogService.info('ApiService', '📡 응답 본문: ${response.body}');
+        // senior_id 필드 추가 (일관성 유지)
+        seniorData['senior_id'] = seniorDoc.id;
+        seniorData['seniorId'] = seniorDoc.id;
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        LogService.info('ApiService', '📡 파싱된 데이터: $data');
+        LogService.info('ApiService', '✅ 시니어 정보 조회 성공: ${seniorData['name']}');
+        LogService.info('ApiService', '✅ 시니어 ID: ${seniorDoc.id}');
 
-        if (data['success'] == true &&
-            data['data'] != null &&
-            data['data']['seniors'] != null &&
-            data['data']['seniors'].isNotEmpty) {
-          final senior = data['data']['seniors'][0];
-          LogService.info('ApiService', '✅ 시니어 정보 조회 성공: ${senior['name']}');
-          LogService.info('ApiService', '✅ 시니어 ID: ${senior['senior_id']}');
-          return senior;
-        } else {
-          LogService.warning('ApiService', '⚠️ seniors 배열이 비어있거나 null입니다');
-          LogService.warning('ApiService', '⚠️ data.seniors: ${data['data']?['seniors']}');
-        }
-      } else {
-        LogService.warning('ApiService', '❌ API 오류 응답: ${response.statusCode}');
+        return seniorData;
       }
 
-      LogService.warning('ApiService', '❌ 시니어 정보를 찾을 수 없습니다');
-      LogService.warning('ApiService', '응답 전체: ${response.body}');
-
-      // 시니어가 없으면 생성 시도
-      final seniorId = await getOrCreateSenior();
-      if (seniorId != null) {
-        // 생성 후 다시 조회
-        final retryResponse = await http.get(
-          Uri.parse(getSeniorsUrl),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $idToken',
-          },
-        );
-
-        if (retryResponse.statusCode == 200) {
-          final retryData = jsonDecode(retryResponse.body);
-          if (retryData['success'] == true &&
-              retryData['data'] != null &&
-              retryData['data']['seniors'] != null &&
-              retryData['data']['seniors'].isNotEmpty) {
-            return retryData['data']['seniors'][0];
-          }
-        }
-      }
-
+      LogService.warning('ApiService', '⚠️ 등록된 시니어 정보가 없습니다');
       return null;
-    } catch (e) {
-      LogService.error('ApiService', '시니어 정보 조회 오류: $e');
+    } catch (e, stackTrace) {
+      LogService.error('ApiService', '❌ 시니어 정보 조회 오류: $e');
+      LogService.error('ApiService', '📜 스택 트레이스: $stackTrace');
       return null;
     }
   }

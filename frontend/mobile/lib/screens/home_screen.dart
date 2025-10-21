@@ -1,24 +1,25 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
-import 'dart:convert';
-import 'dart:async';
-import 'dart:io';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
-import '../services/messaging_service.dart';
-import '../services/simple_audio_service.dart';
 import '../services/background_service.dart';
-import '../services/samsung_call_detector.dart';
 import '../services/fcm_service.dart';
-
+import '../services/messaging_service.dart';
+import '../services/samsung_call_detector.dart';
+import '../services/simple_audio_service.dart';
 import 'login_screen.dart';
 import 'settings_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1117,7 +1118,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _showErrorDialog(
           '시니어 정보를 찾을 수 없습니다.\n\n'
           '• 시니어 등록이 완료되었는지 확인하세요\n'
-          '• 인터넷 연결을 확인하세요',
+          '• 인터넷 연결을 확인하세요\n'
+          '• 앱을 재시작해보세요\n'
+          '• 설정에서 시니어 정보를 다시 등록해보세요',
         );
         return;
       }
