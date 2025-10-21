@@ -308,18 +308,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (data['type'] == 'analysis_complete') {
         final webUrl = data['webUrl'];
         final callId = data['callId'];
-        
+        final summary = data['summary'] ?? '분석이 완료되었습니다';
+
         if (kDebugMode) {
           debugPrint('📨 분석 완료 알림 수신:');
           debugPrint('  - callId: $callId');
           debugPrint('  - webUrl: $webUrl');
+          debugPrint('  - summary: $summary');
         }
-        
-        // Firestore에서 최신 분석 결과 가져오기
-        if (_currentUser != null && callId != null) {
-          await _fetchAndUpdateAnalysisResult(callId, webUrl);
-        }
-        
+
+        // UI 업데이트: _analysisResult를 JSON 형식으로 설정
+        setState(() {
+          _analysisResult = jsonEncode({
+            'webUrl': webUrl,
+            'summary': summary,
+            'callId': callId,
+            'status': 'completed',
+            'message': '✅ AI 분석이 완료되었습니다!'
+          });
+        });
+
         // 스낵바로 메시지 표시
         if (webUrl != null && webUrl.isNotEmpty) {
           _showSimpleAnalysisCompleteSnackBar(webUrl);
@@ -332,92 +340,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Firestore에서 분석 결과를 가져와서 UI 업데이트
-  Future<void> _fetchAndUpdateAnalysisResult(String callId, String? webUrl) async {
-    try {
-      if (kDebugMode) {
-        debugPrint('🔍 Firestore에서 분석 결과 조회 중...');
-        debugPrint('  - userId: ${_currentUser!.uid}');
-        debugPrint('  - callId: $callId');
-      }
-
-      final db = FirebaseFirestore.instance;
-      final docSnapshot = await db
-          .collection('users')
-          .doc(_currentUser!.uid)
-          .collection('calls')
-          .doc(callId)
-          .get();
-
-      if (!docSnapshot.exists) {
-        if (kDebugMode) {
-          debugPrint('❌ Firestore 문서를 찾을 수 없음');
-        }
-        return;
-      }
-
-      final docData = docSnapshot.data();
-      if (docData == null) {
-        if (kDebugMode) {
-          debugPrint('❌ Firestore 문서 데이터가 null');
-        }
-        return;
-      }
-
-      if (kDebugMode) {
-        debugPrint('✅ Firestore 문서 조회 성공');
-        debugPrint('  - status: ${docData['status']}');
-        debugPrint('  - analysisStatus: ${docData['analysisStatus']}');
-        debugPrint('  - analysisResult: ${docData['analysisResult'] != null ? "존재" : "없음"}');
-      }
-
-      final analysisResult = docData['analysisResult'] as Map<String, dynamic>?;
-      
-      if (analysisResult != null) {
-        // UI에 표시할 결과 구성
-        final summary = analysisResult['summary'] ?? '분석 완료';
-        final depression = analysisResult['depression_score'] ?? 0;
-        final anxiety = analysisResult['anxiety_score'] ?? 0;
-        final stressLevel = analysisResult['stress_level'] ?? '정상';
-        
-        final resultText = jsonEncode({
-          'summary': '✅ AI 분석 완료
-
-'
-              '📊 우울 지수: $depression/100
-'
-              '😰 불안 지수: $anxiety/100
-'
-              '💆 스트레스: $stressLevel
-
-'
-              '$summary',
-          'webUrl': webUrl,
-          'score': ((100 - depression + 100 - anxiety) / 2).toInt(),
-          'recommendations': [
-            '정기적인 모니터링을 권장합니다',
-            '웹 대시보드에서 상세 분석 결과를 확인하세요'
-          ]
-        });
-
-        setState(() {
-          _analysisResult = resultText;
-        });
-
-        if (kDebugMode) {
-          debugPrint('✅ UI 업데이트 완료');
-        }
-      } else {
-        if (kDebugMode) {
-          debugPrint('⚠️ analysisResult가 아직 없음');
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('❌ Firestore 결과 조회 실패: $e');
-      }
-    }
-  }
 
   /// 간단한 분석 완료 스낵바 표시
   void _showSimpleAnalysisCompleteSnackBar(String webUrl) {

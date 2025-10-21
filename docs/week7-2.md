@@ -2,11 +2,6 @@
 
 > **🎯 실습 목표**: Flutter 앱을 실제 Android 기기에 설치할 수 있는 APK 파일 만들기
 
-## 📋 실습 개요
-
-**총 소요 시간**: 약 90-120분
-**난이도**: 중급 (빌드 및 배포)
-**전제 조건**: Week 7-1 환경 설정 완료
 
 ### 🚀 실습 단계
 1. **Firebase 모바일 앱 등록** (15분) - 수동 작업
@@ -1556,19 +1551,6 @@ adb logcat > crash_log.txt
 
 ---
 
-## 💡 추가 도전 과제
-
-**실습을 완료한 후 시도해보세요:**
-
-1. **다른 기기에서 테스트**: 친구나 가족의 Android 기기에서 APK 설치
-2. **앱 아이콘 변경**: `android/app/src/main/res/` 폴더에서 아이콘 수정
-3. **버전 업데이트**: `pubspec.yaml`에서 버전 번호 변경 후 새 APK 빌드
-4. **Firebase App Distribution**: 베타 테스터들에게 앱 배포
-5. **Google Play Store 배포**: 실제 스토어에 앱 출시
-6. **기능 확장**: 음성 인식, 비디오 상담 등 추가 기능
-7. **웨어러블 연동**: Fitbit, Apple Watch 등과 연동
-
----
 
 
 
@@ -1653,17 +1635,3 @@ Hot Reload ✓    Hot Reload ✓    Hot Reload ✗
 - 기업 배포: MDM 솔루션별 상이
 
 ---
-
-## 🔗 참고 자료
-
-### 공식 문서
-- [Flutter Build Documentation](https://docs.flutter.dev/deployment/android)
-- [Firebase Flutter Setup](https://firebase.google.com/docs/flutter/setup)
-- [Android App Bundle](https://developer.android.com/guide/app-bundle)
-- [Google Play Console](https://play.google.com/console)
-
-### 추가 학습 자료
-- [Flutter 성능 최적화](https://docs.flutter.dev/perf)
-- [APK 크기 줄이기](https://docs.flutter.dev/perf/app-size)
-- [Flutter DevTools](https://docs.flutter.dev/development/tools/devtools)
-- [배포 체크리스트](https://docs.flutter.dev/deployment/android#review-the-app-manifest)

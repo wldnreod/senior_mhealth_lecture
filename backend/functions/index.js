@@ -216,8 +216,9 @@ exports.processVoiceFile = onObjectFinalized({
             }
           );
           
-          functions.logger.info('🎉 AI 분석 요청 성공:', response.data);
-          
+          functions.logger.info('🎉 AI 분석 요청 성공');
+          functions.logger.info('📊 AI 응답 데이터:', JSON.stringify(response.data).substring(0, 200));
+
           // 4-4. 분석 결과 Firestore에 저장
           await callDocRef.update({
             analysisStatus: 'completed',
@@ -225,10 +226,18 @@ exports.processVoiceFile = onObjectFinalized({
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             errorMessage: admin.firestore.FieldValue.delete() // 기존 에러 메시지 삭제
           });
+          functions.logger.info('✅ Firestore 분석 결과 저장 완료');
 
           // 4-5. FCM 알림 전송 (Week 7 추가)
-          functions.logger.info('📬 FCM 알림 전송 시작');
-          await sendAnalysisCompleteNotification(userId, callId, seniorId, response.data);
+          try {
+            functions.logger.info('📬 FCM 알림 전송 시작');
+            functions.logger.info('📬 FCM 파라미터:', { userId, callId, seniorId });
+            await sendAnalysisCompleteNotification(userId, callId, seniorId, response.data);
+            functions.logger.info('✅ FCM 알림 전송 완료');
+          } catch (fcmError) {
+            functions.logger.error('❌ FCM 알림 전송 중 오류 발생:', fcmError);
+            functions.logger.error('❌ FCM 오류 스택:', fcmError.stack);
+          }
 
         } catch (aiError) {
           let errorMessage = aiError.message;
@@ -439,9 +448,10 @@ exports.registerFCMToken = functions.region('asia-northeast3').https.onRequest(a
  */
 async function sendAnalysisCompleteNotification(userId, callId, seniorId, analysisResult) {
   try {
-    functions.logger.info('📲 FCM 알림 전송 시작:', { userId, callId, seniorId });
+    functions.logger.info('📲 FCM 알림 전송 함수 시작:', { userId, callId, seniorId });
 
     // 1. 사용자 문서에서 FCM 토큰 가져오기
+    functions.logger.info('📱 사용자 문서 조회 시작:', userId);
     const userDoc = await db.collection('users').doc(userId).get();
 
     if (!userDoc.exists) {
@@ -450,6 +460,11 @@ async function sendAnalysisCompleteNotification(userId, callId, seniorId, analys
     }
 
     const userData = userDoc.data();
+    functions.logger.info('📱 사용자 데이터:', {
+      hasFcmToken: !!userData.fcmToken,
+      fcmPlatform: userData.fcmPlatform,
+      email: userData.email
+    });
 
     if (!userData.fcmToken) {
       functions.logger.info('⚠️ FCM 토큰이 없습니다:', userId);
@@ -457,8 +472,16 @@ async function sendAnalysisCompleteNotification(userId, callId, seniorId, analys
     }
 
     // 2. 분석 결과에서 요약 정보 추출
-    const summary = analysisResult.summary || analysisResult.health_summary || '분석이 완료되었습니다.';
+    // AI 서비스에서 반환한 실제 필드명 사용
+    const summary = analysisResult.emotional_state || analysisResult.summary || analysisResult.health_summary || '분석이 완료되었습니다.';
     const confidence = analysisResult.confidence || analysisResult.confidence_score || 0;
+
+    functions.logger.info('📊 분석 결과 정보:', {
+      hasEmotionalState: !!analysisResult.emotional_state,
+      hasSummary: !!analysisResult.summary,
+      confidence: confidence,
+      keys: Object.keys(analysisResult).slice(0, 10)
+    });
 
     // 3. FCM 메시지 생성
     const message = {
@@ -474,7 +497,8 @@ async function sendAnalysisCompleteNotification(userId, callId, seniorId, analys
         analysisId: callId, // Flutter 앱과 호환
         summary: summary,
         confidence: confidence.toString(),
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        webUrl: `https://senior-mhealth-web.vercel.app/analysis/${callId}` // 웹앱 상세보기 URL
       },
       android: {
         priority: 'high',
