@@ -228,6 +228,24 @@ exports.processVoiceFile = onObjectFinalized({
           });
           functions.logger.info('✅ Firestore 분석 결과 저장 완료');
 
+          // 4-4a. public_analyses 컬렉션에도 저장 (공유용)
+          try {
+            await db.collection('public_analyses').doc(callId).set({
+              callId: callId,
+              userId: userId,
+              seniorId: seniorId,
+              summary: response.data.summary || response.data.emotional_state || response.data.health_summary || '분석 완료',
+              analysisResult: response.data,
+              filePath: filePath,
+              createdAt: admin.firestore.FieldValue.serverTimestamp(),
+              expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30일 후 만료
+              isPublic: true
+            });
+            functions.logger.info('✅ public_analyses 컬렉션 저장 완료:', callId);
+          } catch (publicSaveError) {
+            functions.logger.error('⚠️ public_analyses 저장 실패 (계속 진행):', publicSaveError);
+          }
+
           // 4-5. FCM 알림 전송 (Week 7 추가)
           try {
             functions.logger.info('📬 FCM 알림 전송 시작');
@@ -498,7 +516,7 @@ async function sendAnalysisCompleteNotification(userId, callId, seniorId, analys
         summary: summary,
         confidence: confidence.toString(),
         timestamp: new Date().toISOString(),
-        webUrl: `https://senior-mhealth-web.vercel.app/analysis/${callId}` // 웹앱 상세보기 URL
+        webUrl: `https://senior-mhealth.vercel.app/analyses/${callId}` // 웹앱 상세보기 URL (수정됨)
       },
       android: {
         priority: 'high',
@@ -810,6 +828,60 @@ app.get('/health-data/:userId', authenticateUser, async (req, res) => {
   } catch (error) {
     functions.logger.error('❌ 건강 데이터 조회 실패:', error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
+// 엔드포인트 5: 공개 분석 결과 조회 (인증 불필요)
+// ============================================================================
+
+/**
+ * GET /api/v1/calls/public/analysis/:callId
+ * 공개 분석 결과 조회 - public_analyses 컬렉션에서 조회
+ *
+ * Parameters:
+ *   - callId: 분석 ID
+ *
+ * Response:
+ *   - success: boolean
+ *   - data: 분석 결과 데이터
+ */
+app.get('/api/v1/calls/public/analysis/:callId', async (req, res) => {
+  try {
+    const { callId } = req.params;
+
+    functions.logger.info('🔍 공개 분석 결과 조회 요청:', callId);
+
+    // public_analyses 컬렉션에서 조회
+    const publicDoc = await db.collection('public_analyses').doc(callId).get();
+
+    if (!publicDoc.exists) {
+      functions.logger.warn('⚠️ 분석 결과를 찾을 수 없음:', callId);
+      return res.status(404).json({
+        success: false,
+        error: '분석 결과를 찾을 수 없습니다'
+      });
+    }
+
+    const data = publicDoc.data();
+    functions.logger.info('✅ 공개 분석 결과 조회 성공:', callId);
+
+    // 성공 응답
+    res.json({
+      success: true,
+      data: {
+        ...data,
+        id: publicDoc.id,
+        callId: callId
+      }
+    });
+
+  } catch (error) {
+    functions.logger.error('❌ 공개 분석 결과 조회 실패:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message || '분석 결과 조회 중 오류가 발생했습니다'
+    });
   }
 });
 
