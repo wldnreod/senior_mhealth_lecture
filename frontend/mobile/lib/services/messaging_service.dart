@@ -413,10 +413,11 @@ class MessagingService {
       final idToken = await user.getIdToken();
       _logger.info('Firebase ID 토큰 획득 완료');
 
-      // 백엔드 API 엔드포인트 (Cloud Run) - 통일된 경로
-      final apiUrl = dotenv.env['API_BASE_URL'] != null 
-          ? '${dotenv.env['API_BASE_URL']}/api/v1/users/fcm-token'
-          : 'https://your-api-service.run.app/api/v1/users/fcm-token';
+      // Cloud Functions registerFCMToken 엔드포인트 직접 호출
+      // API_BASE_URL에서 /api 제거하고 /registerFCMToken 추가
+      final baseUrl = dotenv.env['API_BASE_URL']?.replaceAll('/api', '') ??
+          'https://asia-northeast3-credible-runner-474101-f6.cloudfunctions.net';
+      final apiUrl = '$baseUrl/registerFCMToken';
 
       _logger.info('API 호출 시작: $apiUrl');
       if (kDebugMode) {
@@ -434,8 +435,10 @@ class MessagingService {
               'Content-Type': 'application/json',
             },
             body: json.encode({
-              'fcmToken': token,
-              'deviceType': 'android',
+              'userId': user.uid,
+              'token': token,
+              'platform': 'android',
+              'email': user.email,
             }),
           )
           .timeout(const Duration(seconds: 5));  // 타임아웃 단축
