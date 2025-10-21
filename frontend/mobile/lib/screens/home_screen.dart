@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -317,15 +316,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           debugPrint('  - summary: $summary');
         }
 
-        // UI 업데이트: _analysisResult를 JSON 형식으로 설정
+        // UI 업데이트: 분석 완료 상태로 변경
         setState(() {
-          _analysisResult = jsonEncode({
-            'webUrl': webUrl,
-            'summary': summary,
-            'callId': callId,
-            'status': 'completed',
-            'message': '✅ AI 분석이 완료되었습니다!'
-          });
+          _analysisResult = '''✅ AI 분석이 완료되었습니다!
+
+📊 분석 요약: $summary
+🔗 상세 결과: $webUrl
+
+💡 웹에서 상세한 분석 결과를 확인하세요!''';
         });
 
         // 스낵바로 메시지 표시
@@ -339,7 +337,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
   }
-
 
   /// 간단한 분석 완료 스낵바 표시
   void _showSimpleAnalysisCompleteSnackBar(String webUrl) {
@@ -907,100 +904,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// 분석 결과를 파싱하여 UI로 표시
   Widget _buildAnalysisResult() {
-    try {
-      // JSON 파싱 시도
-      final Map<String, dynamic> result = jsonDecode(_analysisResult);
-
-      // 웹 URL이 있는지 확인
-      final String? webUrl = result['webUrl'];
-      final String summary = result['summary'] ?? _analysisResult;
-      final List<dynamic> recommendations = result['recommendations'] ?? [];
-      final int score = result['score'] ?? 0;
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (score > 0) ...[
-            Text(
-              '📊 종합 점수: $score/100',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Text(
-            '📋 요약',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Text(summary, style: const TextStyle(fontSize: 14)),
-          if (recommendations.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              '💡 권장사항',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ...recommendations.map(
-              (rec) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('• $rec', style: const TextStyle(fontSize: 14)),
-              ),
-            ),
-          ],
-          if (webUrl != null) ...[
-            const SizedBox(height: 20),
-            Center(
-              child: ElevatedButton(
-                onPressed: () => _openWebAnalysis(webUrl),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.open_in_browser, size: 18),
-                    const SizedBox(width: 8),
-                    const Text(
-                      '🌐 상세 분석 보기',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      );
-    } catch (e) {
-      // JSON 파싱 실패 시 원본 텍스트 표시
-      return Text(_analysisResult, style: const TextStyle(fontSize: 14));
-    }
-  }
-
-  /// 웹 분석 결과 페이지 열기
-  Future<void> _openWebAnalysis(String url) async {
-    try {
-      final Uri uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        _showErrorDialog('웹 브라우저를 열 수 없습니다.');
-      }
-    } catch (e) {
-      _showErrorDialog('링크 열기 실패: $e');
-    }
+    // 단순 텍스트 표시 (JSON 파싱 제거)
+    return Text(
+      _analysisResult,
+      style: const TextStyle(fontSize: 14),
+    );
   }
 
   void _showUserInfo() {
