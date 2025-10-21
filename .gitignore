@@ -230,6 +230,10 @@ jdk-17.0.2/
 flutter_*.tar.xz
 flutter_*_stable.tar.xz
 
+# Android heap dump files
+*.hprof
+**/*.hprof
+
 # Task files
 # tasks.json
 # tasks/

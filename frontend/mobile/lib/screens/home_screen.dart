@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isMonitoring = false;
   final List<String> _detectedFiles = [];
   final Map<String, double> _uploadProgress = {};
+
+  // 현재 분석 중인 callId 추적
+  String? _currentCallId;
 
   // 중복 업로드 방지를 위한 메서드들
   Future<String?> _getLastUploadedFileName() async {
@@ -293,8 +297,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// 포그라운드 메시지 처리 (간단한 스낵바 표시)
-  void _handleForegroundMessage(RemoteMessage message) {
+  /// 포그라운드 메시지 처리 (Firestore에서 결과 가져와서 UI 업데이트)
+  void _handleForegroundMessage(RemoteMessage message) async {
     try {
       if (kDebugMode) {
         debugPrint('📨 포그라운드 메시지 수신: ${message.notification?.title}');
@@ -303,14 +307,114 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final data = message.data;
       if (data['type'] == 'analysis_complete') {
         final webUrl = data['webUrl'];
+        final callId = data['callId'];
+        
+        if (kDebugMode) {
+          debugPrint('📨 분석 완료 알림 수신:');
+          debugPrint('  - callId: $callId');
+          debugPrint('  - webUrl: $webUrl');
+        }
+        
+        // Firestore에서 최신 분석 결과 가져오기
+        if (_currentUser != null && callId != null) {
+          await _fetchAndUpdateAnalysisResult(callId, webUrl);
+        }
+        
+        // 스낵바로 메시지 표시
         if (webUrl != null && webUrl.isNotEmpty) {
-          // 간단한 스낵바로 메시지 표시
           _showSimpleAnalysisCompleteSnackBar(webUrl);
         }
       }
     } catch (e) {
       if (kDebugMode) {
         debugPrint('❌ 포그라운드 메시지 처리 실패: $e');
+      }
+    }
+  }
+
+  /// Firestore에서 분석 결과를 가져와서 UI 업데이트
+  Future<void> _fetchAndUpdateAnalysisResult(String callId, String? webUrl) async {
+    try {
+      if (kDebugMode) {
+        debugPrint('🔍 Firestore에서 분석 결과 조회 중...');
+        debugPrint('  - userId: ${_currentUser!.uid}');
+        debugPrint('  - callId: $callId');
+      }
+
+      final db = FirebaseFirestore.instance;
+      final docSnapshot = await db
+          .collection('users')
+          .doc(_currentUser!.uid)
+          .collection('calls')
+          .doc(callId)
+          .get();
+
+      if (!docSnapshot.exists) {
+        if (kDebugMode) {
+          debugPrint('❌ Firestore 문서를 찾을 수 없음');
+        }
+        return;
+      }
+
+      final docData = docSnapshot.data();
+      if (docData == null) {
+        if (kDebugMode) {
+          debugPrint('❌ Firestore 문서 데이터가 null');
+        }
+        return;
+      }
+
+      if (kDebugMode) {
+        debugPrint('✅ Firestore 문서 조회 성공');
+        debugPrint('  - status: ${docData['status']}');
+        debugPrint('  - analysisStatus: ${docData['analysisStatus']}');
+        debugPrint('  - analysisResult: ${docData['analysisResult'] != null ? "존재" : "없음"}');
+      }
+
+      final analysisResult = docData['analysisResult'] as Map<String, dynamic>?;
+      
+      if (analysisResult != null) {
+        // UI에 표시할 결과 구성
+        final summary = analysisResult['summary'] ?? '분석 완료';
+        final depression = analysisResult['depression_score'] ?? 0;
+        final anxiety = analysisResult['anxiety_score'] ?? 0;
+        final stressLevel = analysisResult['stress_level'] ?? '정상';
+        
+        final resultText = jsonEncode({
+          'summary': '✅ AI 분석 완료
+
+'
+              '📊 우울 지수: $depression/100
+'
+              '😰 불안 지수: $anxiety/100
+'
+              '💆 스트레스: $stressLevel
+
+'
+              '$summary',
+          'webUrl': webUrl,
+          'score': ((100 - depression + 100 - anxiety) / 2).toInt(),
+          'recommendations': [
+            '정기적인 모니터링을 권장합니다',
+            '웹 대시보드에서 상세 분석 결과를 확인하세요'
+          ]
+        });
+
+        setState(() {
+          _analysisResult = resultText;
+        });
+
+        if (kDebugMode) {
+          debugPrint('✅ UI 업데이트 완료');
+        }
+      } else {
+        if (kDebugMode) {
+          debugPrint('⚠️ analysisResult가 아직 없음');
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('❌ Firestore 결과 조회 실패: $e');
       }
     }
   }
@@ -1153,6 +1257,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       // 기존 API 서비스를 사용하여 업로드 및 분석
       final result = await _apiService.uploadAndAnalyzeAudio(latestFile);
+
+      // callId 추출하여 저장 (FCM 메시지로 결과 받을 때 사용)
+      try {
+        final resultMap = jsonDecode(result) as Map<String, dynamic>;
+        _currentCallId = resultMap['callId'] as String?;
+        if (kDebugMode && _currentCallId != null) {
+          debugPrint('📝 현재 callId 저장: $_currentCallId');
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('⚠️ callId 추출 실패: $e');
+        }
+      }
 
       setState(() {
         _analysisResult = result;
