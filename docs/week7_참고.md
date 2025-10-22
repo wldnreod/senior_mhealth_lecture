@@ -7,8 +7,9 @@
 이 문서는 Senior MHealth 모바일 앱의 핵심 데이터 흐름을 코드 중심으로 분석합니다. Flutter 앱에서 Firebase와의 상호작용, API 통신, 음성 파일 처리, AI 분석 결과 수신까지의 전체 과정을 실제 코드로 확인하여 시스템이 올바르게 작동하는지 검증할 수 있습니다.
 
 ### 🎯 주요 분석 영역
-- **사용자 등록/로그인**: Flutter 앱에서 Firebase Authentication + Firestore 연동
-- **음성 파일 업로드**: 모바일에서 Firebase Storage 업로드 및 메타데이터 관리
+- **케어기버 등록/로그인**: Flutter 앱에서 Firebase Authentication + Firestore 연동
+- **시니어 정보 관리**: 케어기버가 관리하는 시니어 정보 등록 및 관리
+- **통화 녹음 업로드**: 모바일에서 Firebase Storage 업로드 및 메타데이터 관리
 - **AI 분석 처리**: Cloud Functions를 통한 분석 요청 및 결과 처리
 - **실시간 알림**: FCM을 통한 분석 완료 알림 수신
 - **데이터 동기화**: Firestore 실시간 데이터베이스 연동
@@ -18,19 +19,19 @@
 ---
 
 
-## 1. 사용자 등록 과정 🔐
+## 1. 케어기버 등록 과정 🔐
 
-### 1-1. 모바일 앱에서 사용자 등록
+### 1-1. 모바일 앱에서 케어기버 등록
 
 **데이터 흐름 다이어그램:**
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   Flutter App   │───▶│ Firebase Auth   │───▶│   Firestore     │
 │                 │    │                 │    │                 │
-│ 1. 사용자 입력   │    │ 2. 계정 생성     │    │ 3. 사용자 정보   │
+│ 1. 케어기버 입력 │    │ 2. 계정 생성     │    │ 3. 케어기버 정보 │
 │ - 이메일        │    │ - createUser    │    │   저장          │
 │ - 비밀번호      │    │ - updateProfile │    │ - users/{uid}   │
-│ - 개인정보      │    │                 │    │ - 메타데이터     │
+│ - 개인정보      │    │                 │    │ - role: caregiver│
 └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
@@ -45,7 +46,7 @@
 완료     → 성공응답     → 토큰생성      → 문서생성완료
 ```
 
-**Flutter 코드 (사용자 등록)**
+**Flutter 코드 (케어기버 등록)**
 ```dart
 // lib/services/auth_service.dart
 import 'package:firebase_auth/firebase_auth.dart';
@@ -55,79 +56,108 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Future<Map<String, dynamic>> registerUser({
+  // 기본 회원가입
+  Future<UserCredential?> signUp({
     required String email,
     required String password,
     required String name,
-    required int age,
-    required String phone,
-    String? emergencyContactName,
-    String? emergencyContactPhone,
-    String? emergencyContactRelation,
+    required String role, // 'caregiver' or 'admin'
   }) async {
     try {
-      // 1. Firebase Authentication으로 사용자 생성
+      // Firebase Auth로 사용자 생성
       UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
 
-      User? user = userCredential.user;
-      if (user == null) {
-        return {'success': false, 'error': '사용자 생성 실패'};
-      }
-
-      // 2. 사용자 프로필 업데이트
-      await user.updateDisplayName(name);
-
-      // 3. Firestore에 추가 사용자 정보 저장
-      await _firestore.collection('users').doc(user.uid).set({
-        'uid': user.uid,
+      // 사용자 정보를 Firestore에 저장
+      await _firestore.collection('users').doc(userCredential.user!.uid).set({
         'email': email,
         'name': name,
-        'age': age,
-        'phone': phone,
-        'role': 'patient', // 환자로 기본 설정
+        'role': role,
         'createdAt': FieldValue.serverTimestamp(),
-        'lastLoginAt': null,
-        'isActive': true,
-        'profileImage': null,
-        'emergencyContact': emergencyContactName != null ? {
-          'name': emergencyContactName,
-          'phone': emergencyContactPhone ?? '',
-          'relation': emergencyContactRelation ?? 'family',
-        } : null,
-        'medicalHistory': [],
-        'preferences': {
-          'notifications': true,
-          'language': 'ko',
-          'theme': 'light',
-          'fontSize': 'medium',
-        },
-        'fcmToken': null, // 나중에 설정
-        'deviceInfo': {
-          'platform': 'android',
-          'version': '1.0.0',
-          'lastActiveAt': FieldValue.serverTimestamp(),
+        'lastLoginAt': FieldValue.serverTimestamp(),
+      });
+
+      // 사용자 프로필 업데이트
+      await userCredential.user!.updateDisplayName(name);
+
+      return userCredential;
+    } catch (e) {
+      // 오류 처리
+      rethrow;
+    }
+  }
+
+  // 통합 회원가입 (케어기버 + 시니어 정보)
+  Future<UserCredential?> integratedSignUp({
+    // 케어기버 정보
+    required String email,
+    required String password,
+    required String name,
+    required String role,
+    required String userPhone,
+    required String userGender,
+    required int userAge,
+    required String userAddress,
+    // 시니어 정보
+    required String seniorName,
+    required String seniorPhone,
+    required int seniorAge,
+    required String seniorGender,
+    required String seniorAddress,
+    required String relationship,
+  }) async {
+    try {
+      // 1. Firebase Auth로 케어기버 생성
+      UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      // 2. 케어기버 정보를 Firestore에 저장
+      await _firestore.collection('users').doc(userCredential.user!.uid).set({
+        'email': email,
+        'name': name,
+        'role': role,
+        'phoneNumber': userPhone,
+        'gender': userGender,
+        'age': userAge,
+        'address': userAddress,
+        'createdAt': FieldValue.serverTimestamp(),
+        'lastLoginAt': FieldValue.serverTimestamp(),
+      });
+
+      // 3. 시니어 정보를 Firestore에 저장
+      final seniorId = 'senior_${DateTime.now().millisecondsSinceEpoch}';
+      await _firestore
+          .collection('users')
+          .doc(userCredential.user!.uid)
+          .collection('seniors')
+          .doc(seniorId)
+          .set({
+        'seniorId': seniorId,
+        'userId': userCredential.user!.uid,
+        'name': seniorName,
+        'phoneNumber': seniorPhone,
+        'age': seniorAge,
+        'gender': seniorGender,
+        'address': seniorAddress,
+        'relationship': relationship,
+        'caregivers': [userCredential.user!.uid],
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'active': true,
+        'callStats': {
+          'totalCalls': 0,
+          'completedAnalyses': 0,
+          'lastCallDate': null
         }
       });
 
-      print('사용자 등록 완료: ${user.uid}');
-      return {
-        'success': true,
-        'uid': user.uid,
-        'user': {
-          'uid': user.uid,
-          'email': user.email,
-          'name': name,
-          'age': age,
-          'phone': phone,
-        }
-      };
-
+      return userCredential;
     } catch (e) {
-      print('등록 실패: $e');
-      return {'success': false, 'error': e.toString()};
+      rethrow;
     }
   }
 }
@@ -142,55 +172,67 @@ class AuthService {
 └── 📁 users (컬렉션)
     └── 📄 {uid} (문서)
         ├── 🔑 uid: "abc123def456"
-        ├── 📧 email: "user@example.com"
+        ├── 📧 email: "caregiver@example.com"
         ├── 👤 name: "홍길동"
-        ├── 🎂 age: 65
-        ├── 📱 phone: "+82-10-1234-5678"
-        ├── 👥 role: "patient"
-        ├── ⏰ createdAt: "2024-01-15T10:30:00Z"
-        ├── 🔐 lastLoginAt: null
-        ├── ✅ isActive: true
-        ├── 🖼️ profileImage: null
-        ├── 🚨 emergencyContact: {...}
-        ├── 🏥 medicalHistory: []
-        ├── ⚙️ preferences: {...}
-        ├── 📱 fcmToken: null
-        └── 📱 deviceInfo: {...}
+        ├── 🎂 age: 45
+        ├── 📱 phoneNumber: "010-1234-5678"
+        ├── 🚻 gender: "male"
+        ├── 🏠 address: "서울시 강남구"
+        ├── 👥 role: "caregiver"
+        ├── 📅 createdAt: timestamp
+        ├── 🔄 lastLoginAt: timestamp
+        └── 📁 seniors (서브컬렉션)
+            └── 📄 {seniorId} (문서)
+                ├── 🔑 seniorId: "senior_1234567890"
+                ├── 👤 name: "김할머니"
+                ├── 📱 phoneNumber: "010-9876-5432"
+                ├── 🎂 age: 75
+                ├── 🚻 gender: "female"
+                ├── 🏠 address: "서울시 강북구"
+                ├── 👥 relationship: "어머니"
+                ├── 👥 caregivers: ["abc123def456"]
+                ├── ✅ active: true
+                └── 📊 callStats: {
+                    "totalCalls": 0,
+                    "completedAnalyses": 0,
+                    "lastCallDate": null
+                }
 ```
 
 **생성되는 문서 구조:**
 ```json
 // Firestore: users/{uid}
 {
-  "uid": "abc123def456",
-  "email": "user@example.com",
+  "email": "caregiver@example.com",
   "name": "홍길동",
-  "age": 65,
-  "phone": "+82-10-1234-5678",
-  "role": "patient",
+  "role": "caregiver",
+  "phoneNumber": "010-1234-5678",
+  "gender": "male",
+  "age": 45,
+  "address": "서울시 강남구",
   "createdAt": "2024-01-15T10:30:00Z",
-  "lastLoginAt": null,
-  "isActive": true,
-  "profileImage": null,
-  "emergencyContact": {
-    "name": "김영희",
-    "phone": "+82-10-9876-5432",
-    "relation": "family"
-  },
-  "medicalHistory": [],
-  "preferences": {
-    "notifications": true,
-    "language": "ko",
-    "theme": "light",
-    "fontSize": "medium"
-  },
-  "fcmToken": null,
-  "deviceInfo": {
-    "platform": "android",
-    "version": "1.0.0",
-    "lastActiveAt": "2024-01-15T10:30:00Z"
-  }
+  "lastLoginAt": "2024-01-15T10:30:00Z"
 }
+
+// Firestore: users/{uid}/seniors/{seniorId}
+{
+  "seniorId": "senior_1234567890",
+  "userId": "abc123def456",
+  "name": "김할머니",
+  "phoneNumber": "010-9876-5432",
+  "age": 75,
+  "gender": "female",
+  "address": "서울시 강북구",
+  "relationship": "어머니",
+  "caregivers": ["abc123def456"],
+  "createdAt": "2024-01-15T10:30:00Z",
+  "updatedAt": "2024-01-15T10:30:00Z",
+  "active": true,
+  "callStats": {
+    "totalCalls": 0,
+    "completedAnalyses": 0,
+    "lastCallDate": null
+  }
 ```
 
 ### 1-3. 백엔드 API 엔드포인트
@@ -226,7 +268,7 @@ exports.onUserCreate = functions.auth.user().onCreate(async (user) => {
 
 ---
 
-## 2. 사용자 로그인 과정 🔑
+## 2. 케어기버 로그인 과정 🔑
 
 ### 2-1. 모바일 앱에서 로그인
 
@@ -273,7 +315,10 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Future<Map<String, dynamic>> loginUser(String email, String password) async {
+  Future<UserCredential?> signIn({
+    required String email,
+    required String password,
+  }) async {
     try {
       // 1. Firebase Authentication으로 로그인
       UserCredential userCredential = await _auth.signInWithEmailAndPassword(
@@ -281,59 +326,24 @@ class AuthService {
         password: password,
       );
 
-      User? user = userCredential.user;
-      if (user == null) {
-        return {'success': false, 'error': '로그인 실패'};
-      }
-
-      // 2. Firestore에서 사용자 정보 가져오기
-      DocumentSnapshot userDoc = await _firestore
+      // 2. 마지막 로그인 시간 업데이트
+      await _firestore
           .collection('users')
-          .doc(user.uid)
-          .get();
-
-      if (!userDoc.exists) {
-        return {'success': false, 'error': '사용자 정보를 찾을 수 없습니다'};
-      }
-
-      Map<String, dynamic> userData = userDoc.data() as Map<String, dynamic>;
-
-      // 3. 마지막 로그인 시간 업데이트
-      await _firestore.collection('users').doc(user.uid).update({
+          .doc(userCredential.user!.uid)
+          .update({
         'lastLoginAt': FieldValue.serverTimestamp(),
-        'deviceInfo.lastActiveAt': FieldValue.serverTimestamp(),
       });
 
-      // 4. ID 토큰 가져오기
-      String token = await user.getIdToken();
+      // 3. FCM 토큰 서버로 전송
+      final fcmService = FCMService();
+      await fcmService.initialize();
 
-      return {
-        'success': true,
-        'user': {
-          'uid': user.uid,
-          'email': user.email,
-          ...userData,
-        },
-        'token': token,
-      };
+      return userCredential;
     } catch (e) {
-      return {'success': false, 'error': e.toString()};
+      // 오류 처리
+      rethrow;
     }
   }
-
-  // 로그아웃
-  Future<void> logoutUser() async {
-    await _auth.signOut();
-  }
-
-  // 현재 사용자 정보 가져오기
-  User? getCurrentUser() {
-    return _auth.currentUser;
-  }
-
-  // 인증 상태 스트림
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
-}
 ```
 
 
@@ -383,210 +393,195 @@ module.exports = { verifyToken };
 
 ---
 
-## 3. 음성 파일 업로드 과정 🎤
+## 3. 통화 녹음 업로드 과정 🎤
 
-### 3-1. 모바일 앱에서 음성 녹음 및 업로드
+### 3-1. 모바일 앱에서 통화 녹음 업로드
 
-**음성 파일 업로드 아키텍처:**
+**통화 녹음 업로드 아키텍처:**
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Flutter App   │───▶│ Cloud Functions │───▶│ Firebase Storage│
+│   Flutter App   │───▶│ Firebase Storage│───▶│   Firestore     │
 │                 │    │                 │    │                 │
-│ 1. 음성 녹음     │    │ 2. 파일 처리     │    │ 3. 파일 저장     │
-│ 2. 파일 준비     │    │ - multer        │    │ - audio_files/  │
-│ 3. 업로드 요청   │    │ - 검증          │    │ - {userId}/     │
-│                 │    │ - 메타데이터     │    │ - {timestamp}   │
+│ 1. 통화 녹음     │    │ 2. 파일 저장     │    │ 3. 통화 기록     │
+│ 2. 파일 준비     │    │ - 경로 생성      │    │   저장          │
+│ 3. 업로드 요청   │    │ - 메타데이터     │    │ - calls/{callId} │
+│                 │    │ - 다운로드 URL   │    │ - 분석 상태     │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                       │                       │
          │                       │                       │
          ▼                       ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   HTTP Request  │    │   Firestore     │    │   AI 분석 큐    │
-│ - Multipart     │    │   메타데이터     │    │   추가          │
-│ - Authorization │    │   저장          │    │                 │
-│ - User ID       │    │ - audio_files   │    │ - analysis_queue│
+│   Storage API   │    │   메타데이터     │    │   AI 분석 트리거│
+│ - putFile       │    │   설정          │    │   자동 실행      │
+│ - 진행률 모니터 │    │   - userId       │    │ - Cloud Functions│
+│ - 업로드 완료   │    │   - seniorId     │    │ - 분석 큐 추가   │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
 **업로드 과정 시퀀스:**
 ```
-사용자 → Flutter → Cloud Functions → Firebase Storage → Firestore
-  │        │           │                │              │
-  │        │           │                │              │
-  ▼        ▼           ▼                ▼              ▼
-녹음    → 파일준비   → 파일검증        → 파일저장      → 메타데이터저장
-완료    → 업로드요청 → multer처리      → 경로생성      → 큐에추가
-        → 진행상황   → 토큰검증        → 다운로드URL   → 분석대기
+케어기버 → Flutter → Firebase Storage → Firestore → AI 분석 트리거
+   │         │           │              │              │
+   │         │           │              │              │
+   ▼         ▼           ▼              ▼              ▼
+통화녹음  → 파일준비   → 파일저장      → 통화기록저장  → 분석큐추가
+완료     → 업로드요청 → 경로생성      → 메타데이터    → 분석시작
+        → 진행상황   → 다운로드URL   → 상태업데이트  → 백그라운드처리
 ```
 
-**Flutter 코드 (음성 업로드 서비스)**
+**Flutter 코드 (통화 녹음 업로드 서비스)**
 ```dart
-// lib/services/audio_service.dart
+// lib/services/api_service.dart
 import 'dart:io';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-class AudioService {
-  Future<Map<String, dynamic>> uploadAudioFile(
-    File audioFile,
-    String userId,
-    String token
-  ) async {
+class ApiService {
+  final FirebaseStorage _storage = FirebaseStorage.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  /// 오디오 파일을 Firebase Storage에 업로드하고 AI 분석 요청
+  Future<String> uploadAndAnalyzeAudio(File audioFile) async {
     try {
-      // 1. 파일 정보 준비
-      String fileName = 'audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      // 1. 사용자 인증 확인
+      final user = _auth.currentUser;
+      if (user == null) {
+        throw Exception('로그인이 필요합니다');
+      }
 
-      // 2. Cloud Functions API로 업로드 요청
-      var request = http.MultipartRequest(
-        'POST',
-        Uri.parse('https://asia-northeast3-your-project.cloudfunctions.net/api/audio/upload'),
+      // 2. 파일 정보 준비
+      final fileSize = await audioFile.length();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'call_${DateTime.now().toString().substring(0, 19).replaceAll(RegExp(r'[:\s-]'), '')}.m4a';
+
+      // 3. 시니어 정보 획득
+      final seniorData = await getCurrentSenior();
+      if (seniorData == null) {
+        throw Exception('시니어 정보가 없습니다. 먼저 시니어를 등록해주세요.');
+      }
+      final seniorId = seniorData['seniorId'] as String;
+      final callId = 'call_$timestamp';
+
+      // 4. Firebase Storage에 업로드
+      await _uploadToStorage(audioFile, user.uid, seniorId, callId, fileName);
+
+      // 5. Firestore에 통화 기록 저장
+      await _saveToFirestore(callId, user.uid, seniorId, fileName, fileSize);
+
+      return callId;
+    } catch (e) {
+      throw Exception('업로드 실패: $e');
+    }
+  }
+
+  /// Firebase Storage에 파일 업로드
+  Future<void> _uploadToStorage(File file, String userId, String seniorId, String callId, String fileName) async {
+    try {
+      final storageRef = _storage.ref().child('calls/$userId/$seniorId/$callId/$fileName');
+
+      // 메타데이터 설정
+      final metadata = SettableMetadata(
+        contentType: 'audio/m4a',
+        customMetadata: {
+          'userId': userId,
+          'seniorId': seniorId,
+          'callId': callId,
+          'uploadedAt': DateTime.now().toIso8601String(),
+        },
       );
 
-      request.headers['Authorization'] = 'Bearer $token';
-      request.files.add(await http.MultipartFile.fromPath(
-        'audio',
-        audioFile.path,
-        filename: fileName,
-      ));
-
-      request.fields['userId'] = userId;
-      request.fields['timestamp'] = DateTime.now().toIso8601String();
-
-      var response = await request.send();
-
-      if (response.statusCode == 200) {
-        String responseBody = await response.stream.bytesToString();
-        Map<String, dynamic> result = json.decode(responseBody);
-
-        return {
-          'success': true,
-          'audioId': result['audioId'],
-          'storagePath': result['storagePath'],
-          'downloadUrl': result['downloadUrl'],
-        };
-      } else {
-        return {
-          'success': false,
-          'error': '업로드 실패: ${response.statusCode}',
-        };
-      }
+      // 업로드 실행
+      final uploadTask = storageRef.putFile(file, metadata);
+      await uploadTask;
     } catch (e) {
-      return {'success': false, 'error': e.toString()};
+      throw Exception('Firebase Storage 업로드 실패: $e');
+    }
+  }
+
+  /// Firestore에 통화 기록 저장
+  Future<void> _saveToFirestore(String callId, String userId, String seniorId, String fileName, int fileSize) async {
+    try {
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('calls')
+          .doc(callId)
+          .set({
+        'callId': callId,
+        'caregiverId': userId,
+        'userId': userId,
+        'seniorId': seniorId,
+        'fileName': fileName,
+        'filePath': 'calls/$userId/$callId/$fileName',
+        'fileSize': fileSize,
+        'status': 'uploaded',
+        'analysisStatus': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw Exception('Firestore 저장 실패: $e');
     }
   }
 }
 ```
 
-### 3-2. 백엔드에서 음성 파일 처리
+### 3-2. 백엔드에서 통화 녹음 처리
 
-**Cloud Functions 코드**
+**Firebase Storage 트리거 (자동 처리)**
 ```javascript
-// functions/src/audio.js
+// functions/src/storage.js
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
-const multer = require('multer');
-const { Storage } = require('@google-cloud/storage');
 
-const storage = new Storage();
-const bucket = storage.bucket('your-project-id.appspot.com');
+// Firebase Storage 트리거 - 파일 업로드 시 자동 실행
+exports.processCallRecording = functions.storage.object().onFinalize(async (object) => {
+  const filePath = object.name;
+  const contentType = object.contentType;
 
-// Multer 설정 (메모리 저장)
-const upload = multer({ storage: multer.memoryStorage() });
-
-exports.uploadAudio = functions.https.onRequest(async (req, res) => {
-  // CORS 설정
-  res.set('Access-Control-Allow-Origin', '*');
-  res.set('Access-Control-Allow-Methods', 'POST');
-  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
-  if (req.method === 'OPTIONS') {
-    res.status(204).send('');
-    return;
+  // 통화 녹음 파일인지 확인
+  if (!filePath.startsWith('calls/') || !contentType.startsWith('audio/')) {
+    console.log('통화 녹음 파일이 아님:', filePath);
+    return null;
   }
 
   try {
-    // 1. 토큰 검증
-    const token = req.headers.authorization?.split('Bearer ')[1];
-    const decodedToken = await admin.auth().verifyIdToken(token);
-    const userId = decodedToken.uid;
+    // 파일 경로에서 정보 추출
+    const pathParts = filePath.split('/');
+    const userId = pathParts[1];
+    const seniorId = pathParts[2];
+    const callId = pathParts[3];
+    const fileName = pathParts[4];
 
-    // 2. 파일 업로드 처리
-    upload.single('audio')(req, res, async (err) => {
-      if (err) {
-        return res.status(400).json({ error: '파일 업로드 실패' });
-      }
+    console.log('통화 녹음 처리 시작:', { userId, seniorId, callId, fileName });
 
-      const file = req.file;
-      if (!file) {
-        return res.status(400).json({ error: '파일이 없습니다' });
-      }
-
-      // 3. Firebase Storage에 업로드
-      const fileName = `audio_files/${userId}/${Date.now()}_${file.originalname}`;
-      const fileUpload = bucket.file(fileName);
-
-      const stream = fileUpload.createWriteStream({
-        metadata: {
-          contentType: file.mimetype,
-          metadata: {
-            userId: userId,
-            uploadedAt: new Date().toISOString(),
-          },
-        },
+    // Firestore에서 통화 기록 업데이트
+    await admin.firestore()
+      .collection('users')
+      .doc(userId)
+      .collection('calls')
+      .doc(callId)
+      .update({
+        'analysisStatus': 'processing',
+        'updatedAt': admin.firestore.FieldValue.serverTimestamp(),
       });
 
-      stream.on('error', (err) => {
-        console.error('Storage 업로드 실패:', err);
-        res.status(500).json({ error: '파일 저장 실패' });
-      });
-
-      stream.on('finish', async () => {
-        try {
-          // 4. Firestore에 메타데이터 저장
-          const audioId = admin.firestore().collection('audio_files').doc().id;
-
-          await admin.firestore().collection('audio_files').doc(audioId).set({
-            audioId: audioId,
-            userId: userId,
-            fileName: fileName,
-            originalName: file.originalname,
-            size: file.size,
-            mimeType: file.mimetype,
-            uploadedAt: admin.firestore.FieldValue.serverTimestamp(),
-            status: 'uploaded',
-            analysisStatus: 'pending',
-            downloadUrl: `https://storage.googleapis.com/${bucket.name}/${fileName}`,
-          });
-
-          // 5. AI 분석 작업 큐에 추가
-          await admin.firestore().collection('analysis_queue').add({
-            audioId: audioId,
-            userId: userId,
-            fileName: fileName,
-            status: 'queued',
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            priority: 1,
-          });
-
-          res.json({
-            success: true,
-            audioId: audioId,
-            storagePath: fileName,
-            downloadUrl: `https://storage.googleapis.com/${bucket.name}/${fileName}`,
-          });
-        } catch (error) {
-          console.error('Firestore 저장 실패:', error);
-          res.status(500).json({ error: '메타데이터 저장 실패' });
-        }
-      });
-
-      stream.end(file.buffer);
+    // AI 분석 큐에 추가
+    await admin.firestore().collection('analysis_queue').add({
+      'callId': callId,
+      'userId': userId,
+      'seniorId': seniorId,
+      'filePath': filePath,
+      'status': 'pending',
+      'createdAt': admin.firestore.FieldValue.serverTimestamp(),
     });
+
+    console.log('통화 녹음 처리 완료:', callId);
+    return null;
   } catch (error) {
-    console.error('음성 업로드 실패:', error);
-    res.status(401).json({ error: '인증 실패' });
+    console.error('통화 녹음 처리 오류:', error);
+    return null;
   }
-});
 ```
 
 ### 3-3. Firestore 구조
@@ -596,52 +591,44 @@ exports.uploadAudio = functions.https.onRequest(async (req, res) => {
 📁 Firestore Database
 ├── 📁 users (컬렉션)
 │   └── 📄 {uid} (문서)
-├── 📁 audio_files (컬렉션)
-│   └── 📄 {audioId} (문서)
-│       ├── 🎵 audioId: "audio_123456789"
+│       └── 📁 calls (서브컬렉션)
+│           └── 📄 {callId} (문서)
+├── 📁 analysis_queue (컬렉션)
+│   └── 📄 {queueId} (문서)
+│       ├── 🎵 callId: "call_123456789"
 │       ├── 👤 userId: "user_abc123"
-│       ├── 📁 fileName: "audio_files/user_abc123/..."
-│       ├── 📄 originalName: "recording.m4a"
-│       ├── 📊 size: 2048576
-│       ├── 🎵 mimeType: "audio/mp4"
-│       ├── ⏰ uploadedAt: "2024-01-15T10:30:00Z"
-│       ├── 📤 status: "uploaded"
-│       ├── 🔄 analysisStatus: "pending"
-│       └── 🔗 downloadUrl: "https://storage.googleapis.com/..."
-└── 📁 analysis_queue (컬렉션)
-    └── 📄 {queueId} (문서)
-        ├── 🎵 audioId: "audio_123456789"
-        ├── 👤 userId: "user_abc123"
-        ├── 📁 fileName: "audio_files/user_abc123/..."
-        ├── ⏳ status: "queued"
-        ├── ⏰ createdAt: "2024-01-15T10:30:00Z"
-        └── 🔢 priority: 1
+│       ├── 👴 seniorId: "senior_123456"
+│       ├── 📁 filePath: "calls/user_abc123/senior_123/call_123/..."
+│       ├── 📊 status: "pending"
+│       ├── ⏰ createdAt: timestamp
+│       └── 🔢 priority: 1
 ```
 
 **생성되는 문서들:**
 ```json
-// Firestore: audio_files/{audioId}
+// Firestore: users/{uid}/calls/{callId}
 {
-  "audioId": "audio_123456789",
+  "callId": "call_123456789",
+  "caregiverId": "user_abc123",
   "userId": "user_abc123",
-  "fileName": "audio_files/user_abc123/1642234567890_recording.m4a",
-  "originalName": "recording.m4a",
-  "size": 2048576,
-  "mimeType": "audio/mp4",
-  "uploadedAt": "2024-01-15T10:30:00Z",
+  "seniorId": "senior_123456",
+  "fileName": "call_20240115_103000.m4a",
+  "filePath": "calls/user_abc123/call_123456789/call_20240115_103000.m4a",
+  "fileSize": 2048576,
   "status": "uploaded",
   "analysisStatus": "pending",
-  "downloadUrl": "https://storage.googleapis.com/bucket/audio_files/user_abc123/1642234567890_recording.m4a"
+  "createdAt": "2024-01-15T10:30:00Z",
+  "updatedAt": "2024-01-15T10:30:00Z"
 }
 
 // Firestore: analysis_queue/{queueId}
 {
-  "audioId": "audio_123456789",
+  "callId": "call_123456789",
   "userId": "user_abc123",
-  "fileName": "audio_files/user_abc123/1642234567890_recording.m4a",
-  "status": "queued",
-  "createdAt": "2024-01-15T10:30:00Z",
-  "priority": 1
+  "seniorId": "senior_123456",
+  "filePath": "calls/user_abc123/senior_123/call_123456789/call_20240115_103000.m4a",
+  "status": "pending",
+  "createdAt": "2024-01-15T10:30:00Z"
 }
 ```
 
@@ -649,28 +636,40 @@ exports.uploadAudio = functions.https.onRequest(async (req, res) => {
 
 ## 4. AI 분석 과정 및 완료 알림 🤖
 
-### 4-1. AI 분석 작업 처리
+### 4-1. AI 분석 처리 과정
 
-**AI 분석 아키텍처:**
+**AI 분석 처리 아키텍처:**
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│  Firestore      │───▶│ Cloud Functions │───▶│   AI Service    │
-│  analysis_queue │    │  (Trigger)      │    │  (Cloud Run)    │
+│   분석 큐       │───▶│   AI 서비스     │───▶│   결과 저장     │
 │                 │    │                 │    │                 │
-│ 1. 큐에 추가     │    │ 2. 트리거 실행   │    │ 3. AI 분석      │
-│ 2. 상태 변경     │    │ - 파일 다운로드  │    │ - Gemini API    │
-│ 3. 우선순위      │    │ - AI 서비스 호출 │    │ - 음성 분석     │
-│                 │    │ - 결과 저장     │    │ - 결과 생성     │
+│ 1. 대기 중인     │    │ 2. 음성 분석     │    │ 3. 분석 결과     │
+│    작업 조회     │    │ - 음성 인식      │    │   저장          │
+│ 2. 우선순위     │    │ - 감정 분석      │    │ - Firestore     │
+│    처리         │    │ - 건강 상태      │    │ - 상태 업데이트  │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                       │                       │
          │                       │                       │
          ▼                       ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Firestore     │    │   Firestore     │    │   FCM 알림      │
-│  analysis_results│    │  audio_files    │    │   전송          │
-│  결과 저장       │    │  상태 업데이트   │    │ - 분석 완료     │
-│                 │    │                 │    │ - 결과 요약     │
+│   큐 상태       │    │   분석 진행률   │    │   FCM 알림      │
+│   업데이트      │    │   모니터링      │    │   전송          │
+│ - processing    │    │ - 로그 기록     │    │ - 완료 알림     │
+│ - completed     │    │ - 오류 처리     │    │ - 결과 링크     │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
+```
+
+### 4-2. AI 분석 작업 처리
+
+**AI 분석 처리 시퀀스:**
+```
+분석큐 → AI서비스 → 음성분석 → 결과저장 → FCM알림
+  │        │         │         │         │
+  │        │         │         │         │
+  ▼        ▼         ▼         ▼         ▼
+대기작업 → 큐조회   → 음성인식  → Firestore → 푸시알림
+조회     → 우선순위 → 감정분석  → 상태업데이트 → 결과링크
+        → 처리시작 → 건강상태  → 완료표시   → 모바일앱
 ```
 
 **AI 분석 과정 시퀀스:**
@@ -1235,3 +1234,4 @@ void debugNetworkRequest(String url, Map<String, dynamic> data) {
 ```
 
 이 문서를 통해 각 단계별로 코드를 검증하고 문제가 있는 부분을 수정할 수 있습니다. 실제 구현 시 이 코드들을 참고하여 현재 시스템의 정확성을 확인해보세요.
+

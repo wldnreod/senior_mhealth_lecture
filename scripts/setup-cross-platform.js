@@ -368,11 +368,64 @@ async function installFlutter() {
 }
 
 // 프로젝트 초기 설정
-function setupProject() {
-  // 기존 setup-project.sh 로직을 JavaScript로 포팅
-  // ... 구현 예정
-  warning('프로젝트 초기 설정은 곧 추가될 예정입니다.');
-  info('현재는 setup-project.sh를 수동으로 실행하거나 Docker를 사용하세요.');
+async function setupProject() {
+  log('\n🚀 프로젝트 설정 시작...\n', 'blue');
+
+  // 1. 환경변수 파일 생성
+  if (!fs.existsSync('.env')) {
+    if (fs.existsSync('.env.example')) {
+      fs.copyFileSync('.env.example', '.env');
+      success('.env 파일 생성됨 (템플릿에서 복사)');
+      warning('.env 파일을 열어서 YOUR_* 값들을 실제 값으로 변경하세요');
+    }
+  } else {
+    info('.env 파일이 이미 존재합니다');
+  }
+
+  // 2. project.config.json 생성
+  if (!fs.existsSync('project.config.json')) {
+    if (fs.existsSync('project.config.template.json')) {
+      fs.copyFileSync('project.config.template.json', 'project.config.json');
+      success('project.config.json 파일 생성됨 (템플릿에서 복사)');
+      warning('project.config.json 파일을 열어서 YOUR_* 값들을 실제 값으로 변경하세요');
+    }
+  } else {
+    info('project.config.json 파일이 이미 존재합니다');
+  }
+
+  // 3. 필수 환경변수 검증
+  const requiredVars = [
+    'GCP_PROJECT_ID',
+    'FIREBASE_PROJECT_ID',
+    'GEMINI_API_KEY'
+  ];
+
+  const missingVars = [];
+  const envContent = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
+
+  requiredVars.forEach(varName => {
+    if (!envContent.includes(varName) || envContent.includes(`${varName}=your-`)) {
+      missingVars.push(varName);
+    }
+  });
+
+  if (missingVars.length > 0) {
+    warning('\n다음 환경변수를 설정해야 합니다:');
+    missingVars.forEach(v => console.log(`  - ${v}`));
+    info('\n.env 파일을 편집하여 실제 값으로 변경하세요');
+  } else {
+    success('모든 필수 환경변수가 설정되었습니다');
+  }
+
+  // 4. Firebase 초기화
+  try {
+    runCommand('firebase use --add', { ignoreError: true });
+    success('Firebase 프로젝트 연결됨');
+  } catch {
+    info('Firebase 프로젝트 연결을 수동으로 진행하세요: firebase use --add');
+  }
+
+  success('\n✅ 프로젝트 설정 완료');
 }
 
 // 개발 환경 테스트

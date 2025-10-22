@@ -8,6 +8,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart';
 
+import '../config/app_config.dart';
 import './auth_service.dart';
 import './cache_service.dart';
 import 'log_service.dart';
@@ -20,12 +21,34 @@ class ApiService {
   final CacheService _cacheService = CacheService();
   // Using custom LogService for logging
 
-  // Backend API 엔드포인트 (Cloud Run)
-  String get _functionsBaseUrl {
-    final url =
-        dotenv.env['API_BASE_URL'] ?? 'https://your-api-service.run.app';
-    LogService.info('ApiService', '🌐 API URL: $url');
-    return url;
+  // Backend API 엔드포인트 (Cloud Run) - project.config.json에서 로드
+  Future<String> get _functionsBaseUrl async {
+    // 1. 환경변수에서 먼저 확인
+    final envUrl = dotenv.env['API_BASE_URL'];
+    if (envUrl != null &&
+        envUrl.isNotEmpty &&
+        envUrl != 'https://your-api-service.run.app') {
+      LogService.info('ApiService', '🌐 API URL (환경변수): $envUrl');
+      return envUrl;
+    }
+
+    // 2. project.config.json에서 로드 시도
+    try {
+      final apiUrl = await AppConfig.getApiServiceUrl();
+      if (apiUrl.isNotEmpty && apiUrl != 'https://your-api-service.run.app') {
+        LogService.info('ApiService', '🌐 API URL (설정파일): $apiUrl');
+        return apiUrl;
+      }
+    } catch (e) {
+      LogService.warning('ApiService', '⚠️ 설정 로드 실패: $e');
+    }
+
+    // 3. 기본값 사용 (개발용)
+    const defaultUrl = 'https://your-api-service.run.app';
+    LogService.warning('ApiService', '⚠️ 기본 API URL 사용: $defaultUrl');
+    LogService.warning(
+        'ApiService', '⚠️ 실제 배포 시에는 project.config.json에서 설정값을 로드해야 합니다');
+    return defaultUrl;
   }
 
   /// 사용자 등록 (Firebase Auth 후 백엔드에 프로필 생성)
@@ -48,7 +71,8 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
-      final registerUrl = '$_functionsBaseUrl/api/v1/users/register';
+      final baseUrl = await _functionsBaseUrl;
+      final registerUrl = '$baseUrl/api/v1/users/register';
       final requestBody = {
         'email': email,
         'name': name,
@@ -98,7 +122,8 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
-      final profileUrl = '$_functionsBaseUrl/api/v1/users/profile';
+      final baseUrl = await _functionsBaseUrl;
+      final profileUrl = '$baseUrl/api/v1/users/profile';
       final response = await http.get(
         Uri.parse(profileUrl),
         headers: {
@@ -140,8 +165,8 @@ class ApiService {
       }
 
       // 1. 먼저 기존 Senior 목록 조회
-      final getSeniorsUrl =
-          '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors';
+      final baseUrl = await _functionsBaseUrl;
+      final getSeniorsUrl = '$baseUrl/api/v1/users/${user.uid}/seniors';
       final getSeniorsResponse = await http.get(
         Uri.parse(getSeniorsUrl),
         headers: {
@@ -348,7 +373,8 @@ class ApiService {
       }
 
       // 음성 분석 엔드포인트
-      final analysisUrl = '$_functionsBaseUrl/api/v1/analysis/voice';
+      final baseUrl = await _functionsBaseUrl;
+      final analysisUrl = '$baseUrl/api/v1/analysis/voice';
 
       // 멀티파트 요청 생성
       var request = http.MultipartRequest('POST', Uri.parse(analysisUrl));
@@ -419,7 +445,8 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
-      final resultUrl = '$_functionsBaseUrl/api/v1/analyses/$analysisId';
+      final baseUrl = await _functionsBaseUrl;
+      final resultUrl = '$baseUrl/api/v1/analyses/$analysisId';
       final response = await http.get(
         Uri.parse(resultUrl),
         headers: {
@@ -478,7 +505,8 @@ class ApiService {
       }
 
       // HTTP 요청 준비
-      final requestUrl = '$_functionsBaseUrl/api/v1/analyses/process-call';
+      final baseUrl = await _functionsBaseUrl;
+      final requestUrl = '$baseUrl/api/v1/analyses/process-call';
       final requestBody = {
         'callId': callId,
         'userId': userId,
@@ -517,8 +545,9 @@ class ApiService {
       } else if (response.statusCode == 401) {
         throw Exception('인증 오류 (401): 토큰이 유효하지 않습니다\n응답: ${response.body}');
       } else if (response.statusCode == 404) {
+        final baseUrl = await _functionsBaseUrl;
         throw Exception(
-            '엔드포인트를 찾을 수 없음 (404): $_functionsBaseUrl/api/v1/analyses/process-call');
+            '엔드포인트를 찾을 수 없음 (404): $baseUrl/api/v1/analyses/process-call');
       } else {
         throw Exception('서버 오류 (${response.statusCode}): ${response.body}');
       }
@@ -607,9 +636,9 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
+      final baseUrl = await _functionsBaseUrl;
       final response = await http.put(
-        Uri.parse(
-            '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
+        Uri.parse('$baseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
         headers: {
           'Authorization': 'Bearer $idToken',
           'Content-Type': 'application/json',
@@ -647,9 +676,9 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
+      final baseUrl = await _functionsBaseUrl;
       final response = await http.delete(
-        Uri.parse(
-            '$_functionsBaseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
+        Uri.parse('$baseUrl/api/v1/users/${user.uid}/seniors/$seniorId'),
         headers: {
           'Authorization': 'Bearer $idToken',
         },
@@ -681,9 +710,9 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
+      final baseUrl = await _functionsBaseUrl;
       final response = await http.post(
-        Uri.parse(
-            '$_functionsBaseUrl/api/v1/analyses/$callId/interpretation/$seniorId'),
+        Uri.parse('$baseUrl/api/v1/analyses/$callId/interpretation/$seniorId'),
         headers: {
           'Authorization': 'Bearer $idToken',
           'Content-Type': 'application/json',
@@ -719,8 +748,9 @@ class ApiService {
         throw Exception('인증 토큰을 가져올 수 없습니다');
       }
 
+      final baseUrl = await _functionsBaseUrl;
       final response = await http.get(
-        Uri.parse('$_functionsBaseUrl/api/v1/analyses/$callId/interpretation'),
+        Uri.parse('$baseUrl/api/v1/analyses/$callId/interpretation'),
         headers: {
           'Authorization': 'Bearer $idToken',
         },
@@ -750,8 +780,9 @@ class ApiService {
       LogService.info('ApiService', '🌐 공개 분석 결과 조회 중: $callId');
 
       // 인증 없이 직접 요청
+      final baseUrl = await _functionsBaseUrl;
       final response = await http.get(
-        Uri.parse('$_functionsBaseUrl/api/v1/calls/public/analysis/$callId'),
+        Uri.parse('$baseUrl/api/v1/calls/public/analysis/$callId'),
       );
 
       LogService.info('ApiService', '📡 공개 분석 조회 응답: ${response.statusCode}');

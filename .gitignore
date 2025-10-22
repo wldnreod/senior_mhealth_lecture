@@ -229,6 +229,8 @@ jdk-17.0.2/
 # Flutter
 flutter_*.tar.xz
 flutter_*_stable.tar.xz
+frontend/mobile/firebase.json
+frontend/mobile/lib/firebase_options.dart
 
 # Android heap dump files
 *.hprof

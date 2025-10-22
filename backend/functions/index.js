@@ -7,6 +7,27 @@ const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const axios = require('axios');
 
+// 환경변수 검증
+const validateEnvironment = () => {
+  const requiredEnvVars = ['GCLOUD_PROJECT'];
+  const warnings = [];
+
+  requiredEnvVars.forEach(varName => {
+    if (!process.env[varName]) {
+      warnings.push(`Warning: 환경변수 ${varName}이 설정되지 않았습니다. Firebase 런타임에서 자동 설정됩니다.`);
+    }
+  });
+
+  if (warnings.length > 0) {
+    warnings.forEach(warning => functions.logger.warn(warning));
+  }
+
+  return true;
+};
+
+// 환경 검증 실행
+validateEnvironment();
+
 // Firebase Admin 초기화
 admin.initializeApp();
 
