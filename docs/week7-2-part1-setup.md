@@ -141,6 +141,185 @@ firebase functions:list
 
 ---
 
+## **📋 상세 백엔드 API 활성화 가이드**
+
+### **⚠️ 주의사항: 가장 흔한 실수들**
+
+#### **1. 🔴 경로 문제 (가장 중요!)**
+
+**❌ 잘못된 예 - Express 라우트에 /api 프리픽스 포함:**
+```javascript
+// ❌ 이렇게 하면 안됩니다!
+app.get('/api/health', (req, res) => { ... });
+// 실제 URL: /api/api/health (중복!)
+```
+
+**✅ 올바른 예 - Express 라우트에 /api 프리픽스 없이:**
+```javascript
+// ✅ 올바른 방법
+app.get('/health', (req, res) => { ... });
+// Cloud Function 이름이 'api'이므로 실제 URL: /api/health
+```
+
+**이유**: Cloud Function을 `exports.api`로 내보내면, 함수 이름 자체가 경로에 포함됩니다.
+- 배포된 URL: `https://[region]-[project-id].cloudfunctions.net/api`
+- Express 라우트 `/health` → 최종 URL: `/api/health` ✅
+- Express 라우트 `/api/health` → 최종 URL: `/api/api/health` ❌
+
+#### **2. 🟡 리전 설정 문제**
+
+**❌ 잘못된 예 - 리전 지정 없음:**
+```javascript
+exports.api = functions.https.onRequest(app);
+// → us-central1에 배포됨 (미국)
+```
+
+**✅ 올바른 예 - asia-northeast3 지정:**
+```javascript
+exports.api = functions.region('asia-northeast3').https.onRequest(app);
+// → asia-northeast3에 배포됨 (서울)
+```
+
+#### **3. 🟠 하드코딩 문제**
+
+**❌ 잘못된 예:**
+```javascript
+bucket: 'credible-runner-474101-f6.firebasestorage.app'
+```
+
+**✅ 올바른 예:**
+```javascript
+bucket: `${process.env.GCLOUD_PROJECT}.firebasestorage.app`
+```
+
+### **🔧 Cloud Functions 코드 구조 이해**
+
+#### **파일: `backend/functions/index.js`**
+
+**주요 구성요소:**
+
+1. **필수 패키지 import**
+```javascript
+const express = require('express');
+const cors = require('cors');  // ⚠️ 중요: cors 반드시 import 필요
+const { Storage } = require('@google-cloud/storage');
+const multer = require('multer');
+```
+
+2. **Express 앱 및 Storage 초기화**
+```javascript
+const app = express();
+const storage = new Storage();
+
+// ✅ 환경변수 사용 (하드코딩 금지!)
+const bucketName = process.env.GCP_PROJECT_ID ?
+  `${process.env.GCP_PROJECT_ID}.appspot.com` :
+  `${process.env.GCLOUD_PROJECT}.appspot.com`;
+const bucket = storage.bucket(bucketName);
+
+// Multer 설정
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }  // 10MB 제한
+});
+```
+
+3. **미들웨어 설정**
+```javascript
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json());
+```
+
+4. **API 엔드포인트 예시**
+```javascript
+// Health Check (인증 불필요)
+// ⚠️ 경로: '/health' (NOT '/api/health')
+app.get('/health', (req, res) => {
+  res.json({
+    status: "healthy",
+    timestamp: new Date().toISOString(),
+    version: "1.0.0",
+    service: "senior-mhealth-backend"
+  });
+});
+
+// 음성 파일 업로드 (인증 필요)
+// ⚠️ 경로: '/audio/upload' (NOT '/api/audio/upload')
+app.post('/audio/upload', authenticateUser, upload.single('audio'), async (req, res) => {
+  // 구현 내용은 index.js 참고
+});
+```
+
+### **🚀 Cloud Functions 배포 가이드**
+
+#### **1. 배포 전 체크리스트**
+```bash
+# 1. backend/functions 디렉토리로 이동
+cd backend/functions
+
+# 2. 필요한 패키지 설치 확인
+npm install
+
+# 3. index.js 파일에서 다음 확인:
+# - cors import 포함 여부
+# - region('asia-northeast3') 지정 여부
+# - Express 라우트 경로에 /api 중복 없는지
+# - 하드코딩된 프로젝트 ID 없는지
+```
+
+#### **2. Firebase CLI로 배포**
+```bash
+# Firebase 배포 (권장)
+firebase deploy --only functions
+
+# 또는 특정 함수만 배포
+firebase deploy --only functions:api
+```
+
+#### **3. 배포 확인**
+```bash
+# 배포된 함수 목록 확인
+firebase functions:list
+
+# 모든 함수가 asia-northeast3에 배포되었는지 확인
+firebase functions:list | grep asia-northeast3
+```
+
+#### **4. API 테스트**
+```bash
+# Health Check 테스트
+PROJECT_ID=$(firebase use | grep "Now using project" | cut -d' ' -f4)
+curl "https://asia-northeast3-${PROJECT_ID}.cloudfunctions.net/api/health"
+
+# 예상 응답:
+# {
+#   "status": "healthy",
+#   "timestamp": "2025-10-21T...",
+#   "version": "1.0.0",
+#   "service": "senior-mhealth-backend"
+# }
+```
+
+### **🔍 배포 트러블슈팅**
+
+#### **❌ 오류 1: "Please check billing account associated"**
+- **원인**: Firebase Blaze 플랜이 활성화되지 않음
+- **해결**: Firebase Console → 사용량 및 결제 → Blaze 플랜 업그레이드
+
+#### **❌ 오류 2: "cors is not defined"**
+- **원인**: cors 패키지가 설치되지 않음
+- **해결**: `npm install cors` 실행
+
+#### **❌ 오류 3: 함수가 us-central1에 배포됨**
+- **원인**: region 설정이 누락됨
+- **해결**: `functions.region('asia-northeast3').https.onRequest(app)` 사용
+
+#### **❌ 오류 4: "Cannot POST /health-data"**
+- **원인**: Express 라우트에 /api 프리픽스 포함
+- **해결**: 라우트에서 /api 제거 (Cloud Function 이름이 이미 /api)
+
+---
+
 # 🔧 **Phase 2: Firebase 연결**
 
 ## **2.1 Firebase 연결 설정** 🔥
