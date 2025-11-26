@@ -13,7 +13,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
-import '../services/background_service.dart';
 import '../services/fcm_service.dart';
 import '../services/messaging_service.dart';
 import '../services/samsung_call_detector.dart';
@@ -34,7 +33,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final AuthService _authService = AuthService();
   final MessagingService _messagingService = MessagingService();
   final SimpleAudioService _audioService = SimpleAudioService();
-  final BackgroundService _backgroundService = BackgroundService();
 
   // 앱 상태 관련
   String _analysisResult = '';
@@ -143,7 +141,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _audioService.stopMonitoring();
-    _backgroundService.stopBackground();
     super.dispose();
   }
 
@@ -686,7 +683,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: Colors.black.withOpacity(0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -778,7 +775,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
+                      color: Colors.black.withOpacity(0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),

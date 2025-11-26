@@ -131,8 +131,8 @@ mobile_app/ios/build/
 # === Firebase Service Account 키 (보안 중요!) ===
 serviceAccountKey.json
 **/serviceAccountKey.json
-service-account-key.json
-**/service-account-key.json
+#service-account-key.json
+#**/service-account-key.json
 serviec-account-key.json
 **/serviec-account-key.json
 firebase-adminsdk-*.json
@@ -240,5 +240,7 @@ frontend/mobile/lib/firebase_options.dart
 # tasks.json
 # tasks/
 setup/
+
+.vercel
 
 .vercel

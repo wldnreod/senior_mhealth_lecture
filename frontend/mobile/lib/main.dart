@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -10,6 +11,8 @@ import 'screens/setup_wizard_screen.dart';
 import 'services/auth_service.dart';
 import 'services/samsung_call_detector.dart';
 import 'services/fcm_service.dart';
+import 'services/audio_recorder_service.dart';
+import 'services/firebase_upload_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,18 +79,24 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Senior Health Monitor',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        useMaterial3: true,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AudioRecorderService()),
+        ChangeNotifierProvider(create: (_) => FirebaseUploadService()),
+      ],
+      child: MaterialApp(
+        title: 'Senior Health Monitor',
+        theme: ThemeData(
+          primarySwatch: Colors.blue,
+          useMaterial3: true,
+        ),
+        routes: {
+          '/home': (context) => const HomeScreen(),
+          '/setup': (context) => const SetupWizardScreen(),
+          '/login': (context) => const LoginScreen(),
+        },
+        home: const AuthChecker(),
       ),
-      routes: {
-        '/home': (context) => const HomeScreen(),
-        '/setup': (context) => const SetupWizardScreen(),
-        '/login': (context) => const LoginScreen(),
-      },
-      home: const AuthChecker(),
     );
   }
 }

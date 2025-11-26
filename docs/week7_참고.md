@@ -431,33 +431,41 @@ module.exports = { verifyToken };
 
 **Flutter 코드 (통화 녹음 업로드 서비스)**
 ```dart
-// lib/services/api_service.dart
+// lib/services/firebase_upload_service.dart
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class ApiService {
+class FirebaseUploadService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// 오디오 파일을 Firebase Storage에 업로드하고 AI 분석 요청
-  Future<String> uploadAndAnalyzeAudio(File audioFile) async {
+  /// 오디오 파일을 Firebase Storage에 업로드
+  /// 경로: calls/{userId}/{seniorId}/{callId}/{fileName}
+  Future<String?> uploadAudioFile({
+    required String filePath,
+    required String userId,
+    required String seniorId,
+    required String callId,
+  }) async {
     try {
       // 1. 사용자 인증 확인
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw Exception('로그인이 필요합니다');
+      final file = File(filePath);
+      if (!await file.exists()) {
+        throw Exception('파일이 존재하지 않습니다');
       }
 
       // 2. 파일 정보 준비
-      final fileSize = await audioFile.length();
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = 'call_${DateTime.now().toString().substring(0, 19).replaceAll(RegExp(r'[:\s-]'), '')}.m4a';
+      final fileSize = await file.length();
+      final fileName = 'call_${DateTime.now().millisecondsSinceEpoch}.wav';
 
-      // 3. 시니어 정보 획득
-      final seniorData = await getCurrentSenior();
-      if (seniorData == null) {
-        throw Exception('시니어 정보가 없습니다. 먼저 시니어를 등록해주세요.');
+      // 3. Firebase Storage에 업로드
+      await _uploadToStorage(file, userId, seniorId, callId, fileName);
+
+      // 4. Firestore에 통화 기록 저장
+      await _saveToFirestore(callId, userId, seniorId, fileName, fileSize);
+
+      return 'calls/$userId/$seniorId/$callId/$fileName';
       }
       final seniorId = seniorData['seniorId'] as String;
       final callId = 'call_$timestamp';
@@ -512,7 +520,7 @@ class ApiService {
         'userId': userId,
         'seniorId': seniorId,
         'fileName': fileName,
-        'filePath': 'calls/$userId/$callId/$fileName',
+        'filePath': 'calls/$userId/$seniorId/$callId/$fileName',
         'fileSize': fileSize,
         'status': 'uploaded',
         'analysisStatus': 'pending',
@@ -613,7 +621,7 @@ exports.processCallRecording = functions.storage.object().onFinalize(async (obje
   "userId": "user_abc123",
   "seniorId": "senior_123456",
   "fileName": "call_20240115_103000.m4a",
-  "filePath": "calls/user_abc123/call_123456789/call_20240115_103000.m4a",
+  "filePath": "calls/user_abc123/senior_123456/call_123456789/call_20240115_103000.m4a",
   "fileSize": 2048576,
   "status": "uploaded",
   "analysisStatus": "pending",

@@ -1,10 +1,15 @@
-# Fast Deployment - Using Base Image
-FROM asia-northeast3-docker.pkg.dev/credible-runner-474101-f6/cloud-run-source-deploy/senior-mhealth-ai-base:latest
+# Simple Python deployment for Cloud Run
+FROM python:3.11-slim
 
 WORKDIR /app
 
-# Copy application code only (dependencies already in base image)
+# Copy requirements and install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
 COPY app ./app
 
-# Run the application
-CMD exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
+# Run the simple main application
+ENV PORT=8080
+CMD exec uvicorn app.simple_main:app --host 0.0.0.0 --port ${PORT}

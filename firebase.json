@@ -5,8 +5,8 @@
     "region": "asia-northeast3"
   },
   "firestore": {
-    "rules": "backend/functions/firestore.rules",
-    "indexes": "backend/functions/firestore.indexes.json"
+    "rules": "functions/firestore.rules",
+    "indexes": "functions/firestore.indexes.json"
   },
   "auth": {
     "data": "setup/scripts/users.json"
@@ -22,7 +22,7 @@
     ]
   },
   "storage": {
-    "rules": "backend/functions/storage.rules"
+    "rules": "functions/storage.rules"
   },
   "emulators": {
     "auth": {
